@@ -10,9 +10,13 @@ const STRICT_CIN = String.raw`[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}`
 const NOT_AFTER = String.raw`(?<![\p{L}\p{N}])`
 const NOT_BEFORE = String.raw`(?![\p{L}\p{N}])`
 
-/** A well-formed CIN, even with spaces or dashes between its parts, standing apart from other text. */
+/** A character repeated with a small gap allowed between, as when a number is copied from a table or PDF. */
+const spread = (character: string, times: number) => `${character}(?:[ \\-./_]{0,2}${character}){${times - 1}}`
+/** The last six digits. A full stop or slash there may start other text, and a seventh digit means that the gaps mislead. */
+const SERIAL = String.raw`(?:\d{6}|\d(?:[ -]?\d){5}(?![ -]?\d))`
+/** A well-formed CIN, even with spaces or dashes in it, standing apart from other text. */
 const CIN_IN_TEXT = new RegExp(
-  `(?:${NOT_AFTER}|(?<=${NOT_AFTER}CIN))[LU]${GAP}\\d{5}${GAP}[A-Z]{2}${GAP}\\d{4}${GAP}[A-Z]{3}${GAP}\\d{6}${NOT_BEFORE}`,
+  `(?:${NOT_AFTER}|(?<=${NOT_AFTER}CIN))[LU]${GAP}${spread('\\d', 5)}${GAP}${spread('[A-Z]', 2)}${GAP}${spread('\\d', 4)}${GAP}${spread('[A-Z]', 3)}${GAP}${SERIAL}${NOT_BEFORE}`,
   'giu',
 )
 const CINS_JOINED = new RegExp(`${NOT_AFTER}(?:${STRICT_CIN}){2,}${NOT_BEFORE}`, 'giu')
@@ -26,7 +30,14 @@ const SPACER = String.raw`[ \-./_]{0,3}`
 const SYMBOL = String.raw`[^\p{L}\p{N}\s,;|\uE000\uE001]`
 /** The parts of a CIN in order, with sizes that may be wrong. Its last six digits may hold spaces. */
 const DAMAGED_CIN_IN_TEXT = new RegExp(
-  `(?:${NOT_AFTER}|(?<=${NOT_AFTER}CIN))(?:[LU]${SYMBOL}{1,3}(?=\\d)|${A}${SPACER}(?![LU]\\d))?${D}{4,6}${SPACER}${A}{1,3}?${SPACER}${D}{2,5}${SPACER}${A}{2,4}?${SPACER}(?:(?:\\d ?){5}\\d|${D}{4,7})${NOT_BEFORE}`,
+  `(?:${NOT_AFTER}|(?<=${NOT_AFTER}CIN))(?:[LU]${SYMBOL}{1,3}(?=\\d)|(?:\\p{L}${SPACER}|\\d)(?![LU]\\d))?${D}{4,6}${SPACER}${A}{1,3}?${SPACER}${D}{2,5}${SPACER}${A}{2,4}?${SPACER}(?:(?:\\d ?){5}\\d|${D}{4,7})${NOT_BEFORE}`,
+  'giu',
+)
+/** The start of a CIN after another number and a space. */
+const CIN_START_INSIDE = new RegExp(`(?<=\\s)[LU]${D}{4,6}`, 'iu')
+/** An email address or a web address. */
+const ADDRESS = new RegExp(
+  String.raw`(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}|${NOT_AFTER}(?:https?://|www\.)[^\s,;|<>()"'\uE000\uE001]*`,
   'giu',
 )
 /** A well-formed LLPIN with its dash. The end of a dashed CIN, such as PLC-0197, is not one. */
@@ -51,7 +62,9 @@ export const LABELS = 'CIN|LLPIN|NO|NUMBER'
 const LABEL_WORDS = new RegExp(`${NOT_AFTER}(?:${LABELS})${NOT_BEFORE}`, 'giu')
 const DATE = /^(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)-(?:19|20)\d\d$/
 /** Common words that would read as an LLPIN when a year follows, as in "Act 1956" or "Apt 1204". */
-const WORDS_STARTING_WITH_A = /^(?:ACT|AGE|AIR|ALL|AND|ANY|APT|ARE|AVE)/i
+const WORDS_STARTING_WITH_A = /^(?:ACT|ADD|AGE|AGM|AIR|AMT|ALL|AND|ANY|APT|ARE|AVE)/i
+/** All 2,68,222 LLPINs in the government data start with AA to AD. */
+const REAL_LLPIN_START = /^A[A-D]/i
 
 interface Piece {
   raw: string
@@ -118,26 +131,32 @@ function findPieces(original: string, thisYear: number): Piece[] {
   /** Puts a marker where a number was found, so that the order on the line is kept. */
   const take = (piece: Piece) => `,\uE000${found.push(piece) - 1}\uE001,`
 
-  const afterGood = line
+  let ignored = false
+  const afterStrictCins = line
     .replace(CINS_JOINED, (run) => run.match(/.{21}/g)!.join(' '))
     .replace(CIN_IN_TEXT, (raw) => take({ raw, value: lettersAndDigits(raw), tidied: describe(raw) }))
-    .replace(STRICT_LLPIN_IN_TEXT, (raw) => take({ raw, value: raw.toUpperCase(), tidied: describe(raw, true) }))
+  const withoutAddresses = hideAddresses(afterStrictCins, () => ', ')
+  ignored ||= withoutAddresses !== afterStrictCins
+  const isPlotNumber = plotNumberTest(withoutAddresses)
+  const afterGood = withoutAddresses
+    .replace(STRICT_LLPIN_IN_TEXT, (raw) => isPlotNumber(raw) ? raw : take({ raw, value: raw.toUpperCase(), tidied: describe(raw, true) }))
   let goodCount = found.length
-  const afterCins = afterGood.replace(DAMAGED_CIN_IN_TEXT, (raw) => (isCandidateCin(raw) && !SPACED_LLPIN_INSIDE.test(raw) ? take(toPiece(raw, thisYear)) : raw))
+  const afterCins = replaceDamagedCins(afterGood, (raw) => (isCandidateCin(raw) && !SPACED_LLPIN_INSIDE.test(raw) ? take(toPiece(raw, thisYear)) : undefined))
   const rest = afterCins.replace(LLPIN_IN_TEXT, (raw, offset: number) => {
     const value = `${raw.slice(0, 3)}-${raw.slice(3).replace(/[^0-9]/g, '')}`.toUpperCase()
     const isLoose = !/^...-*\d{4}$/.test(raw)
+    if (isPlotNumber(raw)) return raw
     if (isLoose) {
+      if (isInsideReference(afterCins, offset, raw)) return raw
       const isWord = WORDS_STARTING_WITH_A.test(raw)
       const alone = !found.length && cellAround(afterCins, offset, raw.length) && !(isWord && hasOtherDigits(afterCins, offset, raw.length))
-      if (!alone && (!/^A/i.test(raw) || isWord || DATE.test(value))) return raw
+      if (!alone && (!REAL_LLPIN_START.test(raw) || isWord || DATE.test(value))) return raw
     }
     goodCount++
     return take({ raw, value, tidied: [...describe(raw, true), ...(raw.includes('-') ? [] : ['Added the dash'])] })
   })
 
   let pieces: Piece[] = []
-  let ignored = false
   for (const cell of rest.replace(LIST_MARK, '').split(/[,;|\t]/)) {
     const marker = /^\uE000(\d+)\uE001$/.exec(cell)
     if (marker) {
@@ -160,6 +179,61 @@ function findPieces(original: string, thisYear: number): Piece[] {
   else if (ignored) pieces.forEach((p) => p.tidied.push('Ignored the other text on this line'))
   pieces.forEach((p) => p.tidied.unshift(...changes))
   return pieces
+}
+
+/** Replaces email and web addresses, except one that holds a damaged CIN. */
+export function hideAddresses(line: string, filler: (address: string) => string): string {
+  const mayBeCin = (word: string) => /^[LU].{19,21}$/i.test(word) && isCandidateCin(word)
+  return line.replace(ADDRESS, (address) => (address.split(/[^\p{L}\p{N}]+/u).some(mayBeCin) ? address : filler(address)))
+}
+
+/** Replaces each damaged CIN with what `accept` returns. Where it returns nothing, the search goes on from the next word. */
+function replaceDamagedCins(text: string, accept: (raw: string) => string | undefined): string {
+  const matchFrom = (at: number) => {
+    DAMAGED_CIN_IN_TEXT.lastIndex = at
+    return DAMAGED_CIN_IN_TEXT.exec(text)
+  }
+  let out = ''
+  let done = 0
+  let from = 0
+  for (let match = matchFrom(from); match; match = matchFrom(from)) {
+    let [raw] = match
+    let start = match.index
+    let accepted: string | undefined
+    // In "1001 L17110 MH1973 PLC 01978", the CIN starts at the L.
+    const inside = CIN_START_INSIDE.exec(raw)
+    const later = inside && matchFrom(start + inside.index)
+    if (later && later.index === start + inside.index && (accepted = accept(later[0]))) {
+      raw = later[0]
+      start = later.index
+    } else {
+      accepted = accept(raw)
+    }
+    if (accepted === undefined) {
+      const word = raw.search(/[^\p{L}\p{N}]/u)
+      from = start + (word > 0 ? word : raw.length)
+      continue
+    }
+    out += text.slice(done, start) + accepted
+    done = from = start + raw.length
+  }
+  return out + text.slice(done)
+}
+
+/** Tells a plot number in a postal address, such as "CTS-1814" in "CTS-1814, Pune", from an LLPIN beside another number. */
+function plotNumberTest(line: string): (raw: string) => boolean {
+  const others = line.replace(/\uE000\d+\uE001/g, ' ').replace(STRICT_LLPIN_IN_TEXT, ' ').replace(LABEL_WORDS, ' ')
+  const inAddress = /\p{L}{3}/u.test(others) && (line.includes('\uE000') || (line.match(STRICT_LLPIN_IN_TEXT) ?? []).some((l) => REAL_LLPIN_START.test(l)))
+  return (raw) => inAddress && !/^A/i.test(raw)
+}
+
+/** True for ABC/2019 in INV/ABC/2019/001, where the same symbol joins a year to more text. */
+function isInsideReference(line: string, offset: number, raw: string): boolean {
+  const symbol = /^...([/._])(?:19|20)\d\d$/.exec(raw)?.[1]
+  if (!symbol) return false
+  const before = line.slice(Math.max(0, offset - 10), offset).replace(LABEL_WORDS, '')
+  const after = line.slice(offset + raw.length, offset + raw.length + 2)
+  return (before.endsWith(symbol) && /[\p{L}\p{N}].$/u.test(before)) || (after.startsWith(symbol) && /^.[\p{L}\p{N}]/u.test(after))
 }
 
 /** Undoes differences that cannot be seen or carry no meaning, and says which were found. */
@@ -218,7 +292,7 @@ const isBrokenNumber = (w: string, besideGood: boolean) =>
   w.length <= LONGEST && (isCandidateCin(w) || isCandidateLlpin(w, besideGood) || isOtherNumber(w.toUpperCase(), besideGood))
 
 /** "AAA 123" in capitals: a damaged LLPIN with a space for its dash. */
-const SPACED_BROKEN_LLPIN = /^A[A-Z0-9]{2} (?=.*\d.*\d)[0-9OQILZSB]{3,5}$/
+const SPACED_BROKEN_LLPIN = /^A[A-D0-9][A-Z0-9] (?=.*\d.*\d)[0-9OQILZSB]{3,5}$/
 
 const isCandidateCin = (w: string) => w.length <= LONGEST && looksLikeCin(lettersAndDigits(w))
 

@@ -41,11 +41,16 @@ export function Results({ rows, fixedLine, onFix, onUndo, onEdit }: Props) {
   }
   const select = (position: number) => setPicked(shown[position]?.id ?? null)
 
-  const lastFix = useRef(-Infinity)
-  const fix = () => {
-    if (!current || performance.now() - lastFix.current < DOUBLE_CLICK_MS) return
-    setPicked(onFix(current.row))
-    lastFix.current = performance.now()
+  const lastChange = useRef(-Infinity)
+  const change = (makeChange: () => number) => {
+    if (performance.now() - lastChange.current < DOUBLE_CLICK_MS) return
+    setPicked(makeChange())
+    lastChange.current = performance.now()
+  }
+  const undo = () => {
+    // The number is wrong again, so it is not among the correct ones.
+    if (filter === 'ok') setFilter('all')
+    return onUndo()
   }
 
   const filters: [Filter, string, number][] = [['all', 'All', all.length], ['fix', 'To fix', wrong.length], ['ok', 'Correct', all.length - wrong.length]]
@@ -58,14 +63,14 @@ export function Results({ rows, fixedLine, onFix, onUndo, onEdit }: Props) {
           ))}
         </div>
         <p className="fixed" role="status">
-          {fixedLine !== undefined && <>Fixed line {fixedLine.toLocaleString('en-IN')}. <button onClick={() => setPicked(onUndo())}>Undo</button></>}
+          {fixedLine !== undefined && <>Fixed line {fixedLine.toLocaleString('en-IN')}. <button onClick={() => change(undo)}>Undo</button></>}
         </p>
         <button className="outline" onClick={onEdit}>Edit list</button>
       </div>
       {current ? (
         <div className="results">
           <ResultsTable key={filter} rows={shown} selected={selected} onSelect={select} />
-          <DetailPanel row={current.row} place={selected + 1} total={shown.length} onStep={(by) => select(selected + by)} onFix={fix} />
+          <DetailPanel row={current.row} place={selected + 1} total={shown.length} onStep={(by) => select(selected + by)} onFix={() => change(() => onFix(current.row))} />
         </div>
       ) : (
         <Nothing text={filter === 'fix' ? 'Nothing to fix. Every number is correctly formed.' : 'No correct numbers yet.'} />

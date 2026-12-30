@@ -81,7 +81,7 @@ A fix is only offered, on a button such as “Change letter O to digit 0”. It 
 | # | Rule | Example | Result |
 |---|---|---|---|
 | 6.1 | A letter typed for a digit: O or Q for 0, I or L for 1, Z for 2, S for 5, B for 8 | `L1711OMH1973PLC019786` | Not valid. Suggests `L17110MH1973PLC019786` |
-| 6.2 | A digit typed for a letter: 0 for O, 1 for I, 2 for Z, 5 for S, 8 for B | `U72200KA20100PC012345` | Not valid. Suggests `U72200KA2010OPC012345` |
+| 6.2 | A digit typed for a letter: 0 for O, 1 for I or L (whichever gives a known code), 2 for Z, 5 for S, 8 for B | `U72200KA20100PC012345` | Not valid. Suggests `U72200KA2010OPC012345` |
 | 6.3 | A letter from another alphabet | `ААА-1234` (Cyrillic) | Not valid. Suggests `AAA-1234` |
 | 6.4 | State letters swapped | `L17110HM1973PLC019786` | Not valid. Suggests `L17110MH1973PLC019786` |
 | 6.5 | Type letters in the wrong order | `L17110MH1973PCL019786` | Not valid. Suggests `L17110MH1973PLC019786` |
@@ -98,7 +98,7 @@ A fix is only offered, on a button such as “Change letter O to digit 0”. It 
 | 7.2 | 5 letters, 4 digits and a letter is a PAN | `ABCPX1234Z` | Not valid: named as a PAN |
 | 7.3 | 15 characters built around a PAN is a GSTIN | `27ABCPX1234Z1Z5` | Not valid: named as a GSTIN |
 | 7.4 | 8 digits is probably a director number (DIN) | `01234567` | Not valid: probably a DIN |
-| 7.5 | Text without digits | `Reliance Industries` | Not valid: no number found |
+| 7.5 | Text without digits | `Reliance Industries` | Not valid: not a CIN or LLPIN |
 | 7.6 | Anything else | `12345` | Not valid: not a CIN or LLPIN |
 
 ## 8. Tidying
@@ -108,7 +108,7 @@ These differences do not change the meaning, so they are fixed before checking. 
 | # | Rule | Example | Result |
 |---|---|---|---|
 | 8.1 | Small letters become capitals | `l17110mh1973plc019786` | Valid |
-| 8.2 | Spaces inside are removed | `L17110 MH1973 PLC019786` | Valid |
+| 8.2 | Spaces inside are removed, also in the middle of a part | `L171 10MH1973PLC019786` | Valid |
 | 8.3 | Dashes, dots, slashes and underscores inside are removed | `L17110-MH-1973-PLC-019786` | Valid |
 | 8.4 | A missing dash is added to an LLPIN | `AAA1234` | Valid |
 | 8.5 | Long dashes become ordinary ones | `AAA–1234` | Valid |
@@ -129,12 +129,16 @@ These differences do not change the meaning, so they are fixed before checking. 
 | 9.5 | Beside a good number, a damaged LLPIN counts only if it starts with A. Otherwise it is treated as an address | `L17110MH1973PLC019786, B-1204` | Valid: 1 result |
 | 9.6 | Beside a good number, dates are ignored | `L17110MH1973PLC019786, May 2015` | Valid: 1 result |
 | 9.7 | Beside a good number, a PAN, GSTIN or DIN is ignored | `L17110MH1973PLC019786, ABCPX1234Z` | Valid: 1 result |
-| 9.8 | With a space for the dash and other text on the line, an LLPIN must start with A and not be a common word (act, age, air, all, and, any, apt, are, ave) | `L17110MH1973PLC019786, Apt 1204` | Valid: 1 result |
+| 9.8 | With a space for the dash and other text on the line, an LLPIN must start with AA to AD, as every real one does, and not be a common word (act, add) | `L17110MH1973PLC019786, Apt 1204` | Valid: 1 result |
 | 9.9 | A repeated number is checked again and marked with the line it first appeared on | The same CIN on lines 1 and 3 | Line 3 says “Same number as line 1” |
 | 9.10 | Blank lines give no result but still count, so line numbers match what was pasted | A blank line 2 | The next result is line 3 |
 | 9.11 | Empty input gives no results | Nothing, or only spaces | No results |
 | 9.12 | A spreadsheet's heading row is skipped, and the first result says so. It must be the first line, name a CIN or LLPIN column using label words only, hold no number in any script, and have more lines below it | `S.No,CIN,Company Name` on line 1 | No result for line 1 |
 | 9.13 | A tab separates two cells, so a damaged number does not run across it | `2015`, tab, `AAA-1234`, tab, `2019` | Valid: 1 result |
+| 9.14 | Email and web addresses are never read as an LLPIN. A CIN inside a web address is still read if it is correct, or damaged but unbroken, starting with L or U and 20 to 22 characters long | `amy1987@gmail.com` | Not valid: not a CIN or LLPIN |
+| 9.15 | Three letters and a year joined to more text by the same slash, dot or underscore are a reference number, not an LLPIN | `INV/ABC/2019/001` | Not valid: not a CIN or LLPIN |
+| 9.16 | In a postal address beside a good number, an LLPIN shape that does not start with A is a plot number | `CTS-1814, Pune, L17110MH1973PLC019786` | Valid: 1 result |
+| 9.17 | A number just before a damaged CIN is not joined to it | `1001 L17110 MH1973 PLC 01978` | Not valid: only the registration number is too short |
 
 ## 10. State codes
 

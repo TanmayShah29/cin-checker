@@ -253,3 +253,69 @@ it('gives the same answer when earlier lines are remembered', () => {
   expect(checkList(text, 2026, known)).toEqual(first)
   expect(checkList(text.replace('1711O', '17110'), 2026, known)).toEqual(checkList(text.replace('1711O', '17110'), 2026))
 })
+
+describe('tricky text around numbers', () => {
+  const read = (text: string) => checkList(text, 2026).map((r) => `${r.status} ${r.value}`)
+
+  it('reads a CIN with one space or dash at any place', () => {
+    for (let i = 1; i < RIL.length; i++) for (const gap of [' ', '-']) {
+      expect(read(RIL.slice(0, i) + gap + RIL.slice(i)), `${gap} after ${i}`).toEqual([`valid ${RIL}`])
+    }
+  })
+  it.each(['1001 ', 'Mumbai 400021 ', 'Ref 2015 ', '1. ', ''])('does not join %j to a damaged CIN', (before) => {
+    expect(read(`${before}L17110 MH1973 PLC 01978`)).toEqual(['invalid L17110MH1973PLC01978'])
+  })
+  it('keeps a damaged CIN after a damaged LLPIN', () => {
+    expect(read('AAF-63O8 L17110 MH1973 PLC O86596')).toEqual(['invalid AAF-63O8', 'invalid L17110MH1973PLCO86596'])
+  })
+  it.each(['amy1987@gmail.com', 'INV/ABC/2019/001', 'https://x.com/abc2015', 'www.x.com/AAB-2015'])('finds no LLPIN in %j', (text) => {
+    expect(checkList(text, 2026)[0]!).toMatchObject({ status: 'invalid', kind: 'other' })
+    expect(read(`${RIL} ${text}`)).toEqual([`valid ${RIL}`])
+    expect(read(`${text}, ${RIL}`)).toEqual([`valid ${RIL}`])
+  })
+  it.each(['AGM 2015', 'AMT 2015', 'Flat 3, CTS-1814, Pune'])('ignores %j beside a CIN', (text) => {
+    expect(read(`${RIL} ${text}`)).toEqual([`valid ${RIL}`])
+  })
+  it.each([
+    [`${RIL}, XYZ-5678`, [`valid ${RIL}`, 'unusual XYZ-5678']],
+    [`${RIL} AAB 2015`, [`valid ${RIL}`, 'valid AAB-2015']],
+    ['LLPIN/AAA1234', ['valid AAA-1234']],
+    ['AAA1234.', ['valid AAA-1234']],
+    ['amy@x.com AAA-1234', ['valid AAA-1234']],
+    ['AAA-1234(foo@bar.com)', ['valid AAA-1234']],
+    ['<foo@bar.com>AAA-1234', ['valid AAA-1234']],
+    ['LLPIN:AAA-1234/Email:foo@x.com', ['valid AAA-1234']],
+    ['AAA 1234/AAB 5678', ['valid AAA-1234', 'valid AAB-5678']],
+    ['AAA.1234/AAB.5678', ['valid AAA-1234', 'valid AAB-5678']],
+    ['ABJ-1825/AAJ 7419/Foo LLP', ['valid ABJ-1825', 'valid AAJ-7419']],
+    ['https://x.com/L1711OMH1973PLC019786', ['invalid L1711OMH1973PLC019786']],
+    [`https://x.com/company/${RIL}`, [`valid ${RIL}`]],
+  ])('still finds every number in %j', (text, expected) => expect(read(text)).toEqual(expected))
+  it.each([
+    '1. L17110MH1973PLC01978. 2. U72900KA2010PTC086596',
+    'L17110MH1973PLC0197. 12 Nehru Road',
+    'L17110MH1973PLC01978/2',
+    'L 1 7 1 1 0 M H 1 9 7 3 P L C 0 1 9 7 8 6 7',
+  ])('does not complete a CIN from the text after it in %j', (text) => {
+    expect(checkList(text, 2026)[0]!.status).toBe('invalid')
+  })
+  it.each(['1. 72900KA2010PTC086596', '1 72900KA2010PTC086596', 'Sr 1 72900KA2010PTC086596'])('does not read the list number in %j as an L', (text) => {
+    expect(checkList(text, 2026)[0]!).toMatchObject({ value: '72900KA2010PTC086596', summary: 'First letter is missing' })
+    expect(checkList(text, 2026)[0]!.suggestion).toBeUndefined()
+  })
+  it('stays fast on one long line without spaces', () => {
+    for (const piece of ['(', '<td>x</td>', 'a@', 'a.', 'www.']) {
+      const start = performance.now()
+      checkList(piece.repeat(200_000 / piece.length), 2026)
+      expect(performance.now() - start, piece).toBeLessThan(2000)
+    }
+  })
+  it.each([
+    ['L17110MH1973P1C019786', RIL],
+    ['117110MH1973PLC019786', RIL],
+    ['U72200D12010PTC012345', 'U72200DL2010PTC012345'],
+  ])('suggests L for the 1 in %j', (text, expected) => expect(checkList(text, 2026)[0]!.suggestion).toBe(expected))
+  it('still leaves a 1 alone when no code fits', () => {
+    expect(checkList('L17110MH1973P1X019786', 2026)[0]!.suggestion).toBeUndefined()
+  })
+})

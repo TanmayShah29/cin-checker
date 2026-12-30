@@ -10,8 +10,9 @@ import { SiteHeader } from './ui/SiteHeader.tsx'
 /** The results have their own entry in the browser's history, so that Back returns to the list. */
 const onResultsEntry = () => Boolean((history.state as { results?: boolean } | null)?.results)
 
-/** A line as it was before a fix. */
+/** A line as it was before a fix, and the position of the fixed row. */
 interface Fixed {
+  position: number
   line: number
   before: string
 }
@@ -41,14 +42,14 @@ export function App() {
 
   const fix = (row: Row) => {
     if (!rows) return 0
-    setFixes([...fixes, { line: row.line, before: lineAt(text, row.line) }])
+    setFixes([...fixes, { position: rows.indexOf(row), line: row.line, before: lineAt(text, row.line) }])
     return nextAfterFix(run(applyFix(text, row, rows)), row)
   }
   const undo = () => {
     const last = fixes.at(-1)!
     setFixes(fixes.slice(0, -1))
-    const found = run(withLine(text, last.line, last.before))
-    return Math.max(0, found.findIndex((r) => r.line === last.line && r.status === 'invalid'))
+    run(withLine(text, last.line, last.before))
+    return last.position
   }
 
   useEffect(() => {

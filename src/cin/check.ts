@@ -27,6 +27,13 @@ const LOOKALIKES: Record<string, string> = {
   Α: 'A', Β: 'B', Ε: 'E', Η: 'H', Ι: 'I', Κ: 'K', Μ: 'M', Ν: 'N', Ο: 'O', Ρ: 'P', Τ: 'T', Χ: 'X',
 }
 
+/** The codes each lettered part of a CIN may hold. */
+const CODES: Partial<Record<(typeof PARTS)[number]['name'], string[]>> = {
+  'listing letter': ['L', 'U'],
+  'state code': Object.keys(STATES),
+  'company type': Object.keys(TYPES),
+}
+
 export const CIN_SHAPE = /^[LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}$/
 const LLPIN_SHAPE = /^[A-Z]{3}-[0-9]{4}$/
 
@@ -92,6 +99,11 @@ function checkCin(cin: string, thisYear: number): Result {
       const latin = LOOKALIKES[found] ?? found
       fixed[i] = (part.digits ? LETTER_TO_DIGIT[latin] : (DIGIT_TO_LETTER[latin] ?? LOOKALIKES[found])) ?? found
     }
+    // A 1 may stand for I or L. The known codes decide which.
+    const possible = CODES[part.name]?.filter((code) =>
+      [...code].every((c, i) => (cin[part.start + i] === '1' ? c === 'I' || c === 'L' : c === fixed[part.start + i])),
+    )
+    if (bad.has(part.name) && possible?.length === 1) fixed.splice(part.start, part.end - part.start, ...possible[0]!)
   }
 
   const typed = [...cin]
@@ -196,7 +208,7 @@ function wrongCharacter(found: string, index: number, part: string, digits: bool
   const type = /[A-Z]/.test(found) ? 'the letter ' : /[0-9]/.test(found) ? 'the digit ' : ''
   return {
     title: `${digits ? 'Digit' : 'Letter'} expected in the ${part}`,
-    detail: `Character ${index + 1} is ${type}“${found}”. The ${part} needs ${wanted} here.`,
+    detail: `Character ${index + 1} is ${type}“${found}”. The ${part} ${part === 'listing letter' ? 'must be L (listed) or U (unlisted)' : `needs ${wanted} here`}.`,
     start: index,
     end: index + 1,
   }
