@@ -9,6 +9,9 @@ interface Block {
   text?: string
   name?: string
   input?: unknown
+  id?: string
+  tool_use_id?: string
+  content?: string | Block[]
 }
 interface Entry {
   type: string
@@ -38,7 +41,9 @@ const fenced = (text: string) => {
 }
 
 const out: string[] = []
-const counts = { person: 0, claude: 0, tools: 0 }
+/** Question cards. My answer to one is saved as the output of the card. */
+const cards = new Set<string>()
+const counts = { person: 0, answers: 0, claude: 0, tools: 0 }
 const add = (who: string, at: string | undefined, text: string) => out.push(`## ${who}\n\n_${time(at)}_\n\n${text}`)
 
 for (const line of readFileSync(source, 'utf8').split('\n')) {
@@ -54,6 +59,11 @@ for (const line of readFileSync(source, 'utf8').split('\n')) {
       add('Me', entry.timestamp, text)
     }
   } else if (entry.type === 'user' && content) {
+    for (const block of typeof content === 'string' ? [] : content) {
+      if (block.type !== 'tool_result' || !cards.has(block.tool_use_id ?? '')) continue
+      counts.answers++
+      add('My answer to the question card', entry.timestamp, fenced(textOf(block.content ?? '')))
+    }
     if (entry.isCompactSummary) out.push('_The chat was long, so Claude Code condensed its memory of it here. Nothing is missing from this file._')
     else if (entry.origin?.kind === 'human') {
       counts.person++
@@ -66,6 +76,7 @@ for (const line of readFileSync(source, 'utf8').split('\n')) {
         add('Claude', entry.timestamp, block.text.trim())
       } else if (block.type === 'tool_use') {
         counts.tools++
+        if (block.name === 'AskUserQuestion' && block.id) cards.add(block.id)
         const input = (block.input ?? {}) as Record<string, unknown>
         const body = typeof input.command === 'string' ? input.command : JSON.stringify(input, null, 2)
         out.push(`<details><summary>Claude used ${block.name}</summary>\n\n${fenced(body)}\n\n</details>`)
@@ -76,8 +87,8 @@ for (const line of readFileSync(source, 'utf8').split('\n')) {
 
 const head = `# Claude Code chat
 
-Copied from Claude Code's saved chat file by \`scripts/export-chat.ts\`. Every message from me and from Claude is here in full, with every command and edit Claude made. Left out: the output of those commands, pictures, and notes added by the app.
+Copied from Claude Code's saved chat file by \`scripts/export-chat.ts\`. Every message from me and from Claude is here in full, with my answers to its question cards and every command and edit Claude made. Left out: the output of other commands, pictures, and notes added by the app.
 
-${counts.person} messages from me, ${counts.claude} from Claude, ${counts.tools} tool uses.`
+${counts.person} messages from me, ${counts.answers} question cards answered, ${counts.claude} from Claude, ${counts.tools} tool uses.`
 writeFileSync(target, [head, ...out].join('\n\n') + '\n')
-console.log(`${target}: ${counts.person} messages from me, ${counts.claude} from Claude, ${counts.tools} tool uses`)
+console.log(`${target}: ${counts.person} messages from me, ${counts.answers} question cards answered, ${counts.claude} from Claude, ${counts.tools} tool uses`)
