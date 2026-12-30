@@ -57,6 +57,8 @@ textarea:focus { outline: 2px solid var(--brand-text); outline-offset: -1px; }
 .filters button:hover { color: var(--head); }
 .filters button[aria-pressed='true'] { color: var(--head); border-color: var(--brand); }
 .filters span { font-weight: 400; font-variant-numeric: tabular-nums; }
+.fixed { flex: 1; text-align: right; color: var(--muted); }
+.fixed button { padding: 4px; border: 0; background: none; font-weight: 500; color: var(--brand-text); text-decoration: underline; text-underline-offset: 2px; }
 .results { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
 .nothing { padding: 20px 24px; }
 .number { display: inline-flex; gap: 0 0.35em; font-family: var(--mono); color: var(--head); }
@@ -129,6 +131,9 @@ dd.meaning { min-height: 20px; font: 400 14px/20px 'Geist Variable', sans-serif;
   .filters { gap: 14px; }
   .filters button { font-size: 16px; }
   .outline { padding: 0 12px; }
+  .fixed { order: 1; flex-basis: 100%; text-align: left; }
+  .fixed:empty { margin-top: -8px; }
+  .fixed button { padding: 8px; }
   /* Six lines, so that Check stays above the phone's keyboard. */
   textarea { height: 198px; }
   .start-foot button { flex: 1; height: 44px; }

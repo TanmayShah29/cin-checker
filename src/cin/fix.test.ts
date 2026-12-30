@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { applyFix, nextAfterFix } from './fix.ts'
+import { applyFix, lineAt, nextAfterFix, withLine } from './fix.ts'
 import { checkList } from './list.ts'
 
 const GOOD = 'L17110MH1973PLC019786'
@@ -10,7 +10,7 @@ const fixAll = (text: string) => {
 
 it.each([
   ['L1711OMH1973PLC019786', GOOD],
-  [`AAA-1234\r\nl1711omh1973plc019786\nx`, `AAA-1234\n${GOOD}\nx`],
+  [`AAA-1234\r\nl1711omh1973plc019786\nx`, `AAA-1234\r\n${GOOD}\nx`],
   ['Reliance, L1711OMH1973PLC019786, Mumbai', `Reliance, ${GOOD}, Mumbai`],
   ['L1711O MH1973 PLC019786', GOOD],
   ['L17110MH1973PLC19786', GOOD],
@@ -28,6 +28,13 @@ const only = (text: string) => {
 
 it('changes the right number when a longer one contains it', () => {
   expect(applyFix('XAAF-63O8 AAF-63O8', ...only('AAF-63O8'))).toBe('XAAF-63O8 AAF-6308')
+})
+it('can put a fixed line back exactly as it was', () => {
+  const text = 'AAA-1234\r\nACME ½, L1711OMH1973PLC019786\rx\n'
+  const rows = checkList(text, 2026)
+  const fixed = applyFix(text, rows[1]!, rows)
+  expect(fixed).not.toBe(text)
+  expect(withLine(fixed, 2, lineAt(text, 2))).toBe(text)
 })
 it('changes nothing without a suggestion', () => {
   expect(applyFix('AAA-123', ...only('AAA-123'))).toBe('AAA-123')

@@ -5,11 +5,23 @@ const SYMBOLS = String.raw`[^\p{L}\p{N}]+`
 /** What may stand where a number's own text shows one space. It always holds a space itself. */
 const SPACE = String.raw`(?=[^\p{L}\p{N}]*\s)${SYMBOLS}(?:(?:${LABELS})${SYMBOLS})*`
 
+/** Lines and the breaks between them, in turn, so that joining them gives back the same text. */
+const split = (text: string) => text.split(/(\r\n|\r|\n)/)
+
+/** One line of the text, counted from 1. */
+export const lineAt = (text: string, line: number) => split(text)[(line - 1) * 2] ?? ''
+
+/** The text with one line replaced. */
+export function withLine(text: string, line: number, content: string): string {
+  const pieces = split(text)
+  pieces[(line - 1) * 2] = content
+  return pieces.join('')
+}
+
 /** Puts the suggested number into the pasted text. Everything else on the line stays. */
 export function applyFix(text: string, row: Row, rows: Row[]): string {
   if (!row.suggestion) return text
-  const lines = text.split(/\r\n|\r|\n/)
-  const { line } = plainText(lines[row.line - 1] ?? '')
+  const { line } = plainText(lineAt(text, row.line))
   // Rows follow the order of the line, so each number is searched for after the one before it.
   let place = { start: 0, end: 0 }
   for (const other of rows) {
@@ -18,8 +30,7 @@ export function applyFix(text: string, row: Row, rows: Row[]): string {
     if (other === row) break
   }
   if (!place.end) return text
-  lines[row.line - 1] = line.slice(0, place.start) + row.suggestion + line.slice(place.end)
-  return lines.join('\n')
+  return withLine(text, row.line, line.slice(0, place.start) + row.suggestion + line.slice(place.end))
 }
 
 /** Finds the number's text from a position, preferring a match that is not part of a longer number. */

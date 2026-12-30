@@ -26,10 +26,14 @@ export function PasteScreen({ text, onText, onCheck }: Props) {
   const [nothingFound, setNothingFound] = useState(false)
   const [checking, setChecking] = useState(false)
   const title = useRef<HTMLHeadingElement>(null)
-  const returning = useRef(text !== '')
-  // "Edit list" has gone from the page, so the keyboard and screen reader need a new place to continue from.
+  const box = useRef<HTMLTextAreaElement>(null)
+  // Coming back to a list: "Edit list" has gone from the page, so the keyboard and screen reader need a new place.
   useEffect(() => {
-    if (OPENS_KEYBOARD && returning.current) title.current?.focus({ preventScroll: true })
+    if (!text) return
+    if (OPENS_KEYBOARD) return title.current?.focus({ preventScroll: true })
+    // New numbers go after the list, but take the place of the example.
+    box.current!.setSelectionRange(text.trim() === EXAMPLE ? 0 : text.length, text.length)
+    box.current!.scrollTop = box.current!.scrollHeight
   }, [])
   const finish = (list: string) => {
     setNothingFound(!onCheck(list))
@@ -63,6 +67,7 @@ export function PasteScreen({ text, onText, onCheck }: Props) {
       <h1 ref={title} tabIndex={-1}>Check a list of CINs <span>and LLPINs</span></h1>
       <p>See what each number tells you, and exactly what is wrong if it isn’t correct.</p>
       <textarea
+        ref={box}
         aria-label="CINs and LLPINs, one per line"
         aria-describedby="hint"
         autoFocus={!OPENS_KEYBOARD}
@@ -83,7 +88,7 @@ export function PasteScreen({ text, onText, onCheck }: Props) {
         <span id="hint" role="status">
           {checking ? 'Checking a long list. This can take a few seconds.' : nothingFound ? 'Nothing to check yet. Paste a number first.' : 'Your list stays in this browser.'}
         </span>
-        <button type="button" className="outline" onClick={() => check(EXAMPLE)}>Try an example</button>
+        {!text.trim() && <button type="button" className="outline" onClick={() => check(EXAMPLE)}>Try an example</button>}
         <button className="fill">{checking ? 'Checking…' : 'Check'}</button>
       </div>
     </form>

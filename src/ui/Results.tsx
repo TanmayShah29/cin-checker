@@ -10,12 +10,19 @@ interface Props {
   rows: Row[]
   /** Applies the fix and returns the position of the row to open next. */
   onFix: (row: Row) => number
+  /** The line changed by the latest fix, if there is one to undo. */
+  fixedLine: number | undefined
+  /** Takes back the latest fix and returns the position of its row. */
+  onUndo: () => number
   onEdit: () => void
 }
 
+/** The next problem's button takes the place of the last one, so the second click of a double click must do nothing. */
+const DOUBLE_CLICK_MS = 500
+
 const isWrong = ({ row }: NumberedRow) => row.status === 'invalid'
 
-export function Results({ rows, onFix, onEdit }: Props) {
+export function Results({ rows, fixedLine, onFix, onUndo, onEdit }: Props) {
   const [filter, setFilter] = useState<Filter>('all')
   /** The chosen number, or null to open the first problem. */
   const [picked, setPicked] = useState<number | null>(null)
@@ -34,6 +41,13 @@ export function Results({ rows, onFix, onEdit }: Props) {
   }
   const select = (position: number) => setPicked(shown[position]?.id ?? null)
 
+  const lastFix = useRef(-Infinity)
+  const fix = () => {
+    if (!current || performance.now() - lastFix.current < DOUBLE_CLICK_MS) return
+    setPicked(onFix(current.row))
+    lastFix.current = performance.now()
+  }
+
   const filters: [Filter, string, number][] = [['all', 'All', all.length], ['fix', 'To fix', wrong.length], ['ok', 'Correct', all.length - wrong.length]]
   return (
     <>
@@ -43,12 +57,15 @@ export function Results({ rows, onFix, onEdit }: Props) {
             <button key={key} aria-pressed={filter === key} onClick={() => show(key)}>{label} <span>{n.toLocaleString('en-IN')}</span></button>
           ))}
         </div>
+        <p className="fixed" role="status">
+          {fixedLine !== undefined && <>Fixed line {fixedLine.toLocaleString('en-IN')}. <button onClick={() => setPicked(onUndo())}>Undo</button></>}
+        </p>
         <button className="outline" onClick={onEdit}>Edit list</button>
       </div>
       {current ? (
         <div className="results">
           <ResultsTable key={filter} rows={shown} selected={selected} onSelect={select} />
-          <DetailPanel row={current.row} place={selected + 1} total={shown.length} onStep={(by) => select(selected + by)} onFix={() => setPicked(onFix(current.row))} />
+          <DetailPanel row={current.row} place={selected + 1} total={shown.length} onStep={(by) => select(selected + by)} onFix={fix} />
         </div>
       ) : (
         <Nothing text={filter === 'fix' ? 'Nothing to fix. Every number is correctly formed.' : 'No correct numbers yet.'} />
