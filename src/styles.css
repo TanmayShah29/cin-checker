@@ -24,12 +24,8 @@ button { cursor: pointer; }
 strong { font-weight: 600; color: var(--head); }
 
 /* Page frame: the page itself does not scroll, only the table does. */
-.site { height: 61px; padding: 0 32px; background: #fff; border-bottom: 1px solid var(--line); }
-.site nav { display: flex; align-items: center; gap: 4px; height: 100%; }
-.site span { margin-right: 12px; font-weight: 600; color: var(--head); white-space: nowrap; }
-.site a { padding: 5px 14px; border-radius: 9999px; font-weight: 500; color: var(--muted); text-decoration: none; white-space: nowrap; }
-.site a:hover { color: var(--head); }
-.site a[aria-current] { background: var(--active); color: var(--head); }
+.site { display: flex; align-items: center; height: 61px; padding: 0 32px; background: #fff; border-bottom: 1px solid var(--line); }
+.site p { width: 100%; max-width: 1200px; margin-inline: auto; font-size: 16px; font-weight: 600; color: var(--head); }
 .screen { height: calc(100dvh - 61px); display: flex; flex-direction: column; padding: 20px 32px 24px; overflow: auto; }
 .screen > * { width: 100%; max-width: 1200px; margin-inline: auto; }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
@@ -112,7 +108,7 @@ dd.meaning { min-height: 20px; font: 400 14px/20px 'Geist Variable', sans-serif;
 @media (min-width: 1180px) { .col-state { width: 210px; } .col-number { width: 300px; } }
 @media (max-width: 1179px) { .repeat { display: none; } }
 @media (max-width: 963px) {
-  .screen { padding-inline: 16px; }
+  .site, .screen { padding-inline: 16px; }
   table { min-width: 0; }
   th, td { padding: 0 8px; }
   th:first-child, td:first-child { padding-left: 16px; }
@@ -123,9 +119,6 @@ dd.meaning { min-height: 20px; font: 400 14px/20px 'Geist Variable', sans-serif;
   col:nth-child(n + 3), th:nth-child(n + 3), td:nth-child(n + 3) { display: none; }
 }
 @media (max-width: 700px) {
-  .site { padding: 0 12px; }
-  .site span { display: none; }
-  .site a { padding: 5px 9px; font-size: 13px; }
   .screen { padding: 12px 16px 16px; }
   .bar { gap: 8px; margin-bottom: 10px; }
   .filters { gap: 14px; }
@@ -154,10 +147,7 @@ dd.meaning { min-height: 20px; font: 400 14px/20px 'Geist Variable', sans-serif;
 @media (max-width: 374px) {
   .filters { gap: 10px; }
   .filters button { font-size: 14px; }
-  .site { padding: 0 4px; }
-  .site nav { gap: 0; }
-  .site a { padding: 5px 7px; font-size: 12px; }
-  .screen { padding-inline: 10px; }
+  .site, .screen { padding-inline: 10px; }
   .sheet .number { font-size: 12px; gap: 0 0.15em; }
   .col-result { width: 72px; }
   th, td, th:first-child, td:first-child { padding: 0 8px; }
