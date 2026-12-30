@@ -49,6 +49,8 @@ A CIN has 21 characters in six parts. This is `L17110MH1973PLC019786`:
 | 3.6 | A wrong character and a missing one are both explained | `L1711OMH1973PLC01978` | Not valid: letter “O” at character 6, and the registration number is short |
 | 3.7 | Other parts are still checked | `L17110XX2050ABC01978` | Not valid: state, year, type and registration number |
 | 3.8 | If the parts cannot be told apart, only the length and the correct order are given | `L17110M#19#3PLC01#7` | Not valid: 2 characters too few |
+| 3.9 | A number that stops early is read as far as it goes | `L17110MH1973PLC` | Not valid: it stops before the registration number. Listing, state, year and type are still shown |
+| 3.10 | Two or more stray symbols are reported together, and anything else wrong is named | `L##17110MH1973PLC019786` | Not valid: characters 2–3 do not belong. Suggests `L17110MH1973PLC019786` |
 
 ## 4. CIN: correct but unusual
 
@@ -131,6 +133,8 @@ These differences do not change the meaning, so they are fixed before checking. 
 | 9.9 | A repeated number is checked again and marked with the line it first appeared on | The same CIN on lines 1 and 3 | Line 3 says “Same number as line 1” |
 | 9.10 | Blank lines give no result but still count, so line numbers match what was pasted | A blank line 2 | The next result is line 3 |
 | 9.11 | Empty input gives no results | Nothing, or only spaces | No results |
+| 9.12 | A spreadsheet's heading row is skipped, and the first result says so. It must be the first line, name a CIN or LLPIN column using label words only, hold no number in any script, and have more lines below it | `S.No,CIN,Company Name` on line 1 | No result for line 1 |
+| 9.13 | A tab separates two cells, so a damaged number does not run across it | `2015`, tab, `AAA-1234`, tab, `2019` | Valid: 1 result |
 
 ## 10. State codes
 

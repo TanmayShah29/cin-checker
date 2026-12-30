@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkList } from './list.ts'
+import { checkList, type KnownLines } from './list.ts'
 
 const RIL = 'L17110MH1973PLC019786'
 const OLA = 'U72900KA2010PTC086596'
@@ -206,4 +206,50 @@ it('reports later mistakes beside an extra character', () => {
   const row = checkList('L17110#XX2099ABC019786', 2026)[0]!
   expect(row.problems.map((p) => p.title)).toEqual(['One extra character', 'Unknown state code', 'Year is in the future', 'Unknown company type'])
   expect(row.problems[1]!.detail).toContain('Characters 8–9')
+})
+
+describe('a heading row', () => {
+  it.each(['CIN', 'CIN / LLPIN', 'S.No,CIN,Company Name', 'Company\tCIN No.\tState', '\nLLPIN'])('is skipped and mentioned: %j', (heading) => {
+    const found = checkList(`${heading}\nAAA-1234\nAAB-1234`, 2026)
+    expect(found.map((r) => r.value)).toEqual(['AAA-1234', 'AAB-1234'])
+    expect(found[0]!.tidied[0]).toMatch(/^Skipped the heading on line/)
+    expect(found[1]!.tidied).toEqual([])
+  })
+  it.each(['CIN', 'Reliance Industries\nAAA-1234', 'CIN L1711OMH1973PLC019786\nAAA-1234', 'Please check the CIN of our company\nAAA-1234',
+    'CIN: L१७११०MH१९७३PLC०१९७८६\nAAA-1234', 'CIN L１７１１０MH１９７３PLC０１９７８６\nAAA-1234', 'LLPIN: AAA-१२३४\nAAB-1234', 'LLPIN AAA-OOOO\nAAA-1234',
+    'LLPIN,AAA-OOOO\nAAA-1234', 'CIN: LXXXXXMHXXXXPLCXXXXXX\nAAA-1234', 'CIN not available\nAAA-1234'])('is not assumed: %j', (text) => {
+    expect(checkList(text, 2026)[0]!.line).toBe(1)
+  })
+})
+it('reads what is there when a CIN is cut short', () => {
+  const [row] = checkList('L17110MH1973PLC', 2026)
+  expect(row!.facts).toMatchObject({ listing: 'Listed', state: 'Maharashtra', year: '1973', type: 'Public company' })
+  expect(row!.problems[0]!.detail).toContain('It stops before the registration number.')
+  expect(checkList('L17110MH197', 2026)[0]!.problems).toHaveLength(1)
+  expect(checkList('L17110MH1973PL', 2026)[0]!.problems[0]!.detail).toContain('partway through the company type')
+})
+it('explains far too many digits, and two symbols after the first letter', () => {
+  expect(checkList('L17110MH1973PLC0197860000000000', 2026)[0]!.summary).toBe('Registration number is too long')
+  expect(checkList('L##17110MH1973PLC019786', 2026)[0]!).toMatchObject({ summary: 'Extra symbols', suggestion: 'L17110MH1973PLC019786', problems: [{ start: 1, end: 3 }] })
+})
+it('ignores a long ID beside a good CIN', () => {
+  for (const id of ['https://a.co/x1234abc9876543210xyzabcdefg12', '12345abc4f8911d39a0c0305e82c3301']) {
+    expect(checkList(`${RIL},${id}`, 2026).map((r) => r.value)).toEqual([RIL])
+  }
+})
+it('names stray symbols even when something else is wrong too', () => {
+  const short = checkList('L##17110MH1973PLC19786', 2026)[0]!
+  expect(short).toMatchObject({ summary: 'Extra symbols', suggestion: RIL })
+  expect(short.notes[0]).toContain('registration number is too short')
+  const letterO = checkList('L##1711OMH1973PLC019786', 2026)[0]!
+  expect(letterO).toMatchObject({ summary: 'Extra symbols', suggestion: RIL })
+  expect(letterO.notes[0]).toContain('digit expected in the industry code')
+})
+
+it('gives the same answer when earlier lines are remembered', () => {
+  const text = 'CIN\nL1711OMH1973PLC019786\nAAA-1234\nAAA-1234'
+  const known: KnownLines = new Map()
+  const first = checkList(text, 2026, known)
+  expect(checkList(text, 2026, known)).toEqual(first)
+  expect(checkList(text.replace('1711O', '17110'), 2026, known)).toEqual(checkList(text.replace('1711O', '17110'), 2026))
 })

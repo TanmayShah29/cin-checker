@@ -1,6 +1,6 @@
 import { asciiLookalikes, check, CIN_SHAPE, isOtherNumber, looksLikeCin, looksLikeLlpin } from './check.ts'
 import { TYPES } from './codes.ts'
-import type { Row } from './types.ts'
+import type { Result, Row } from './types.ts'
 
 /** Anything longer than this cannot be a number with a typing slip. */
 const LONGEST = 60
@@ -22,11 +22,11 @@ const D = '[0-9OQILZSB]'
 const A = String.raw`[\p{L}0-9]`
 /** Like GAP, but a tab separates two spreadsheet cells, so a damaged number stops there. */
 const SPACER = String.raw`[ \-./_]{0,3}`
-/** A symbol typed by mistake after the first letter. */
+/** Symbols typed by mistake after the first letter. */
 const SYMBOL = String.raw`[^\p{L}\p{N}\s,;|\uE000\uE001]`
 /** The parts of a CIN in order, with sizes that may be wrong. Its last six digits may hold spaces. */
 const DAMAGED_CIN_IN_TEXT = new RegExp(
-  `(?:${NOT_AFTER}|(?<=${NOT_AFTER}CIN))(?:[LU]${SYMBOL}(?=\\d)|${A}${SPACER}(?![LU]\\d))?${D}{4,6}${SPACER}${A}{1,3}?${SPACER}${D}{2,5}${SPACER}${A}{2,4}?${SPACER}(?:(?:\\d ?){5}\\d|${D}{4,7})${NOT_BEFORE}`,
+  `(?:${NOT_AFTER}|(?<=${NOT_AFTER}CIN))(?:[LU]${SYMBOL}{1,3}(?=\\d)|${A}${SPACER}(?![LU]\\d))?${D}{4,6}${SPACER}${A}{1,3}?${SPACER}${D}{2,5}${SPACER}${A}{2,4}?${SPACER}(?:(?:\\d ?){5}\\d|${D}{4,7})${NOT_BEFORE}`,
   'giu',
 )
 /** A well-formed LLPIN with its dash. The end of a dashed CIN, such as PLC-0197, is not one. */
@@ -59,21 +59,51 @@ interface Piece {
   tidied: string[]
 }
 
+type Found = Result & Pick<Row, 'raw' | 'tidied'>
+/** What each line's text gave before, so that a small edit to a long list does not check every line again. */
+export type KnownLines = Map<string, Found[]>
+
 /** Turns pasted text into one result for each number found. Blank lines are skipped but still counted. */
-export function checkList(text: string, thisYear = new Date().getFullYear()): Row[] {
+export function checkList(text: string, thisYear = new Date().getFullYear(), known: KnownLines = new Map()): Row[] {
   const rows: Row[] = []
   const firstLine = new Map<string, number>()
-  text.split(/\r\n|\r|\n/).forEach((lineText, i) => {
-    for (const piece of findPieces(lineText, thisYear)) {
-      const result = check(piece.value, thisYear)
-      const row: Row = { ...result, line: i + 1, raw: piece.raw, tidied: piece.tidied }
+  const lines = text.split(/\r\n|\r|\n/)
+  const heading = headingLine(lines)
+  lines.forEach((lineText, i) => {
+    if (i === heading) return
+    let found = known.get(lineText)
+    if (!found) {
+      found = findPieces(lineText, thisYear).map(({ raw, value, tidied }) => ({ ...check(value, thisYear), raw, tidied }))
+      known.set(lineText, found)
+    }
+    for (const result of found) {
+      const row: Row = { ...result, line: i + 1 }
       const earlier = firstLine.get(result.value)
       if (earlier === undefined) firstLine.set(result.value, row.line)
       else row.duplicateOf = earlier
+      if (!rows.length && heading >= 0) row.tidied = [`Skipped the heading on line ${heading + 1}`, ...row.tidied]
       rows.push(row)
     }
   })
   return rows
+}
+
+/** Words that name a column: CIN or LLPIN, and what is written around them. */
+const HEADING_WORDS = /^(?:(?:CIN|LLPIN)S?|NOS?|NUMBERS?|COMPANY|CODE|ID|LIST|OF|OR|AND)$/i
+/** Letters typed for all four digits, as in AAA-OOOO. */
+const LLPIN_WITHOUT_DIGITS = new RegExp(`${NOT_AFTER}[A-Z]{3}-[OQILZSB]{4}${NOT_BEFORE}`, 'u')
+
+/** Finds a spreadsheet's heading row: the first line, when it names a CIN or LLPIN column, holds no number, and more follows. */
+function headingLine(lines: string[]): number {
+  const first = lines.findIndex((l) => l.trim())
+  const { line } = plainText((lines[first] ?? '').slice(0, 501))
+  if (line.length > 500 || /\d/.test(line) || !lines.slice(first + 1).some((l) => l.trim())) return -1
+  const isLabel = (cell: string) => {
+    const words = cell.split(/[^\p{L}]+/u).filter(Boolean)
+    return words.some((w) => /^(?:CIN|LLPIN)S?$/i.test(w)) && words.every((w) => HEADING_WORDS.test(w))
+  }
+  if (!line.split(/[,;|\t]/).some(isLabel)) return -1
+  return LLPIN_WITHOUT_DIGITS.test(line) ? -1 : first
 }
 
 /**

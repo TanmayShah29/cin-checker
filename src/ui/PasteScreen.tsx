@@ -1,4 +1,4 @@
-import { useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react'
 
 const EXAMPLE = `L17110MH1973PLC019786
 AAA-1234
@@ -9,6 +9,12 @@ U72900KA2010PTC086596
 L17110MH1973PLC19786
 F01518`
 
+/** Lists longer than this take long enough to check that the page says so. About 20,000 numbers. */
+const LONG_LIST = 400_000
+
+/** On a phone, focusing the box opens a keyboard that covers half the page. There, the person taps the box first. */
+const OPENS_KEYBOARD = window.matchMedia('(pointer: coarse)').matches
+
 interface Props {
   text: string
   onText: (text: string) => void
@@ -18,7 +24,24 @@ interface Props {
 
 export function PasteScreen({ text, onText, onCheck }: Props) {
   const [nothingFound, setNothingFound] = useState(false)
-  const check = (list: string) => setNothingFound(!onCheck(list))
+  const [checking, setChecking] = useState(false)
+  const title = useRef<HTMLHeadingElement>(null)
+  const returning = useRef(text !== '')
+  // "Edit list" has gone from the page, so the keyboard and screen reader need a new place to continue from.
+  useEffect(() => {
+    if (OPENS_KEYBOARD && returning.current) title.current?.focus({ preventScroll: true })
+  }, [])
+  const finish = (list: string) => {
+    setNothingFound(!onCheck(list))
+    setChecking(false)
+  }
+  const check = (list: string) => {
+    if (checking) return
+    if (list.length < LONG_LIST) return finish(list)
+    setChecking(true)
+    // Lets the page draw the message before the work starts.
+    setTimeout(() => finish(list), 50)
+  }
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -37,17 +60,17 @@ export function PasteScreen({ text, onText, onCheck }: Props) {
 
   return (
     <form className="start" onSubmit={onSubmit}>
-      <h1>Check a list of CINs <span>and LLPINs</span></h1>
+      <h1 ref={title} tabIndex={-1}>Check a list of CINs <span>and LLPINs</span></h1>
       <p>See what each number tells you, and exactly what is wrong if it isn’t correct.</p>
       <textarea
         aria-label="CINs and LLPINs, one per line"
         aria-describedby="hint"
-        autoFocus
+        autoFocus={!OPENS_KEYBOARD}
         rows={9}
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
-        placeholder={'Paste your list here, one per line\n\nL17110MH1973PLC019786\nAAA-1234'}
+        placeholder={'Paste one number per line\n\nL17110MH1973PLC019786\nAAA-1234'}
         value={text}
         onChange={(e) => {
           setNothingFound(false)
@@ -58,10 +81,10 @@ export function PasteScreen({ text, onText, onCheck }: Props) {
       />
       <div className="start-foot">
         <span id="hint" role="status">
-          {nothingFound ? 'There is nothing to check yet. Paste at least one number.' : 'Your list stays in this browser.'}
+          {checking ? 'Checking a long list. This can take a few seconds.' : nothingFound ? 'Nothing to check yet. Paste a number first.' : 'Your list stays in this browser.'}
         </span>
         <button type="button" className="outline" onClick={() => check(EXAMPLE)}>Try an example</button>
-        <button className="fill">Check</button>
+        <button className="fill">{checking ? 'Checking…' : 'Check'}</button>
       </div>
     </form>
   )

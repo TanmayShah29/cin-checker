@@ -64,11 +64,14 @@ function invalid(value: string, kind: Result['kind'], problems: Problem[], facts
 
 const howMany = (v: string, what: RegExp) => v.match(what)?.length ?? 0
 
+/** A CIN with too many digits at its end. */
+const LONG_SERIAL = /^[LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{7,25}$/
+
 /** Close enough to a CIN that its mistakes are worth explaining: a year between letters, or the usual start. */
 export function looksLikeCin(typed: string): boolean {
   const v = asciiLookalikes(typed)
   return (
-    v.length >= 12 && v.length <= 30 && howMany(v, /[0-9]/g) >= 7 && howMany(v, /[A-Z]/g) >= 3 &&
+    v.length >= 12 && (v.length <= 30 || LONG_SERIAL.test(v)) && howMany(v, /[0-9]/g) >= 7 && howMany(v, /[A-Z]/g) >= 3 &&
     /[A-Z]{2}[0-9]{4}[A-Z]{3}|^[A-Z]?[0-9]{4,6}[^0-9]/.test(v)
   )
 }
@@ -230,12 +233,16 @@ function wrongSize(value: string, thisYear: number): Result {
   const total = difference
     ? `This has ${count(chars.length, 'character')}. A CIN has ${CIN_LENGTH}, so ${count(difference, 'character')} ${difference === 1 ? 'is' : 'are'} ${few ? 'missing' : 'extra'}.`
     : `This has the right total of ${CIN_LENGTH} characters, but the parts inside are the wrong size.`
+  const stray = few ? undefined : straySymbols(value, thisYear)
+  if (stray) return stray
   const plain = splitParts(value)?.map((p) => [...p])
   const wrongParts = plain?.filter((p, i) => p.length !== sizeOf(PARTS[i]!)).length ?? Infinity
   const extra = wrongParts > 1 ? extraCharacter(value, total, thisYear) : undefined
   if (extra) return extra
   const parts = wrongParts > 1 ? (alignParts(chars, wrongParts) ?? plain) : plain
   if (!parts) {
+    const cut = few ? cutShort(value, total, thisYear) : undefined
+    if (cut) return cut
     const order = 'The order is 1 letter, 5 digits, 2 letters, 4 digits, 3 letters, 6 digits.'
     return invalid(value, 'CIN', [{ title: `${count(difference, 'character')} too ${few ? 'few' : 'many'}`, detail: `${total} ${order}` }])
   }
@@ -286,6 +293,44 @@ function wrongSize(value: string, thisYear: number): Result {
   }
   sizes[0]!.detail = `${total} ${sizes[0]!.detail}`
   return { ...invalid(value, 'CIN', problems, facts, suggestion), parts: spans }
+}
+
+/** Points at two or more symbols if a CIN, right or wrong, is left without them. */
+function straySymbols(value: string, thisYear: number): Result | undefined {
+  const without = value.replace(/[^\p{L}\p{N}]/gu, '')
+  if (value.length - without.length < 2) return undefined
+  const rest = check(without, thisYear)
+  if (rest.kind !== 'CIN') return undefined
+  const problems = [...value.matchAll(/[^\p{L}\p{N}]+/gu)].map((m): Problem => {
+    const start = [...value.slice(0, m.index)].length
+    const end = start + [...m[0]].length
+    return { title: `Extra ${end - start === 1 ? 'symbol' : 'symbols'}`, detail: `${place(start, end)}, “${m[0]}”, ${end - start === 1 ? 'does' : 'do'} not belong there.`, start, end }
+  })
+  // Without the symbols the positions would differ, so other mistakes are only named.
+  const notes = rest.problems.length ? [`Once the symbols are removed, this still needs fixing: ${rest.problems.map((p) => p.title.toLowerCase()).join(', ')}.`] : []
+  return { ...invalid(value, 'CIN', problems, rest.facts, rest.status === 'invalid' ? rest.suggestion : without), notes }
+}
+
+/** Reads the parts that are there when a number is right as far as it goes, but stops before its last part. */
+function cutShort(value: string, total: string, thisYear: number): Result | undefined {
+  if (!/^[LU][0-9]{5}[A-Z]{2}(?:[0-9]{1,4}|[0-9]{4}[A-Z]{1,3})$/.test(value)) return undefined
+  const size = value.length
+  const parts = CIN_PARTS.map(({ name, start, end }) => ({ name, start: Math.min(start, size), end: Math.min(end, size) }))
+  const facts: Facts = { ...NO_FACTS, entity: 'Company' }
+  const problems: Problem[] = []
+  for (const { part, fact, read } of CODE_CHECKS) {
+    const { start, end } = parts[part]!
+    if (end - start < sizeOf(PARTS[part])) continue
+    const found = read(value.slice(start, end), start, thisYear)
+    if (found.problem) problems.push(found.problem)
+    else facts[fact] = found.fact!
+  }
+  const short = PARTS.findIndex((p) => p.end > size)
+  const part = PARTS[short]!
+  const begun = size > part.start
+  const where = begun ? `It stops partway through the ${part.name}.` : `It stops before the ${part.name}.`
+  problems.push({ title: 'The end is missing', detail: `${total} ${where}`, ...(begun && { start: part.start, end: size }) })
+  return { ...invalid(value, 'CIN', problems, facts), parts }
 }
 
 const sizeOf = (part: (typeof PARTS)[number]) => part.end - part.start

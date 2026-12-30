@@ -129,6 +129,8 @@ dd.meaning { min-height: 20px; font: 400 14px/20px 'Geist Variable', sans-serif;
   .filters { gap: 14px; }
   .filters button { font-size: 16px; }
   .outline { padding: 0 12px; }
+  /* Six lines, so that Check stays above the phone's keyboard. */
+  textarea { height: 198px; }
   .start-foot button { flex: 1; height: 44px; }
   .detail { max-height: 54dvh; }
   .detail header { padding: 4px 8px 4px 16px; }
