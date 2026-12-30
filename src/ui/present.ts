@@ -1,7 +1,8 @@
 /** Turns a checked number into the words and pieces the page shows. No rules live here. */
 import type { Facts, Part, PartName, Result } from '../cin/types.ts'
 
-export const RESULT_WORDS = { valid: 'Correct', unusual: 'Unusual', invalid: 'To fix' } as const
+/** An unusual number is still valid. Its reason says what is unusual. */
+export const RESULT_WORDS = { valid: 'Valid', unusual: 'Valid', invalid: 'Not valid' } as const
 
 export const COLUMNS: { field: keyof Facts; label: string }[] = [
   { field: 'entity', label: 'Kind' },
@@ -89,6 +90,20 @@ export function cellView(result: Result, field: keyof Facts): CellView {
   const part = result.parts.find((p) => p.name === field)
   if (part && isWrongPart(result, part)) return { text: part.start === part.end ? 'Missing' : 'Wrong', look: 'wrong' }
   return { text: '–', look: 'empty', title: 'Could not be read' }
+}
+
+/** Why a number is not valid, or what is unusual about it, in one line. */
+export function reason(result: Result): string | null {
+  if (result.status === 'invalid') return result.summary
+  const [note] = result.notes
+  return note ? `Unusual: ${note.charAt(0).toLowerCase()}${note.slice(1)}` : null
+}
+
+/** What a valid number says, in one line. The type goes last, because a narrow screen may cut the end of a long one. */
+export function factsLine({ kind, status, facts }: Result): string {
+  const year = facts.year === 'Not recorded' ? 'Year not recorded' : facts.year
+  const known = kind === 'LLPIN' ? [facts.type] : [facts.listing, facts.state, year, facts.type]
+  return [status === 'unusual' && 'Unusual', ...known].filter(Boolean).join(' · ')
 }
 
 export interface Message {

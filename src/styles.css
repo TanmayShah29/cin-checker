@@ -26,7 +26,9 @@ strong { font-weight: 600; color: var(--head); }
 /* Page frame: the page itself does not scroll, only the table does. */
 .site { display: flex; align-items: center; height: 61px; padding: 0 32px; background: #fff; border-bottom: 1px solid var(--line); }
 .site p { width: 100%; max-width: 1200px; margin-inline: auto; font-size: 16px; font-weight: 600; color: var(--head); }
-.screen { height: calc(100dvh - 61px); display: flex; flex-direction: column; padding: 20px 32px 24px; overflow: auto; }
+.credit { display: flex; justify-content: center; align-items: center; gap: 6px; height: 36px; font-size: 13px; color: var(--muted); background: #fff; border-top: 1px solid var(--line); }
+.credit a { padding: 8px 4px; font-weight: 500; color: var(--brand-text); text-underline-offset: 2px; }
+.screen { height: calc(100dvh - 97px); display: flex; flex-direction: column; padding: 20px 32px 24px; overflow: auto; }
 .screen > * { width: 100%; max-width: 1200px; margin-inline: auto; }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
 .fill, .outline { height: 36px; padding: 0 16px; font-weight: 500; white-space: nowrap; border-radius: 7px; border: 1px solid var(--brand); }
@@ -65,12 +67,17 @@ textarea:focus { outline: 2px solid var(--brand-text); outline-offset: -1px; }
 table { width: 100%; min-width: 900px; table-layout: fixed; border-collapse: separate; border-spacing: 0; text-align: left; }
 table:focus { outline: none; }
 table:focus-visible .row[aria-selected='true'] td:first-child { box-shadow: inset 3px 0 var(--brand-text); }
-.col-number { width: 276px; } .col-result { width: 78px; } .col-entity { width: 90px; } .col-listing { width: 82px; } .col-state { width: 116px; } .col-year { width: 104px; }
+.col-number { width: 276px; } .col-result { width: 92px; } .col-entity { width: 90px; } .col-listing { width: 82px; } .col-state { width: 116px; } .col-year { width: 104px; }
 th { position: sticky; top: 0; z-index: 1; height: 44px; padding: 0 12px; font-weight: 500; color: var(--muted); background: #fff; border-bottom: 1px solid var(--line); }
 td { height: 42px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #f1f2f4; }
 tbody tr:last-child td { border-bottom: 0; }
 th:first-child, td:first-child { padding-left: 24px; }
 .row { cursor: pointer; }
+/* The second line starts under the number and runs the width of the row. */
+.sheet { container-type: inline-size; }
+.two td { height: 62px; padding-top: 10px; vertical-align: top; }
+.two td:first-child { overflow: visible; }
+.second { display: block; width: calc(100cqw - 48px); margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
 .row:hover { background: #fafafa; }
 .row[aria-selected='true'] { background: var(--tint); }
 .result, .empty, .repeat { color: var(--muted); }
@@ -110,9 +117,10 @@ dd.meaning { min-height: 20px; font: 400 14px/20px 'Geist Variable', sans-serif;
 @media (max-width: 963px) {
   .site, .screen { padding-inline: 16px; }
   table { min-width: 0; }
-  th, td { padding: 0 8px; }
+  th, td { padding-inline: 8px; }
   th:first-child, td:first-child { padding-left: 16px; }
-  .col-number { width: 240px; } .col-result { width: 72px; } .col-entity { width: 82px; } .col-listing { width: 72px; } .col-state { width: 106px; } .col-year { width: 60px; }
+  .second { width: calc(100cqw - 32px); }
+  .col-number { width: 232px; } .col-result { width: 80px; } .col-entity { width: 78px; } .col-listing { width: 72px; } .col-state { width: 106px; } .col-year { width: 60px; }
 }
 @media (max-width: 800px) {
   .col-number { width: auto; } .col-result { width: 84px; }
@@ -149,6 +157,7 @@ dd.meaning { min-height: 20px; font: 400 14px/20px 'Geist Variable', sans-serif;
   .filters button { font-size: 14px; }
   .site, .screen { padding-inline: 10px; }
   .sheet .number { font-size: 12px; gap: 0 0.15em; }
-  .col-result { width: 72px; }
-  th, td, th:first-child, td:first-child { padding: 0 8px; }
+  .col-result { width: 78px; }
+  th, td, th:first-child, td:first-child { padding-inline: 8px; }
+  .second { width: calc(100cqw - 16px); font-size: 12px; }
 }

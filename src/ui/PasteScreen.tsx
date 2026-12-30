@@ -65,7 +65,7 @@ export function PasteScreen({ text, onText, onCheck }: Props) {
   return (
     <form className="start" onSubmit={onSubmit}>
       <h1 ref={title} tabIndex={-1}>Check a list of CINs <span>and LLPINs</span></h1>
-      <p>See what each number tells you, and exactly what is wrong if it isn’t correct.</p>
+      <p>See what each number tells you, and exactly what is wrong if it isn’t valid.</p>
       <textarea
         ref={box}
         aria-label="CINs and LLPINs, one per line"

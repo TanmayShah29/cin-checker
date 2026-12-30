@@ -1,6 +1,6 @@
 # CIN checker
 
-Paste a list of CINs and LLPINs, one per line. For each one, the page says whether it is correctly formed, exactly what is wrong if it isn't, and what it tells you: company or LLP, listed or unlisted, state, year of incorporation and company type.
+Paste a list of CINs and LLPINs, one per line. For each one, the page says whether it is valid, exactly what is wrong if it isn't, and what it tells you: company or LLP, listed or unlisted, state, year of incorporation and company type.
 
 Built for FileSure's take-home project.
 
@@ -8,13 +8,13 @@ Built for FileSure's take-home project.
 
 | Paste | What you get |
 |---|---|
-| `L17110MH1973PLC019786` | Correct: a listed public company in Maharashtra, from 1973 |
-| `AAA-1234` | Correct: an LLP. An LLPIN holds no state, year or listing |
+| `L17110MH1973PLC019786` | Valid: a listed public company in Maharashtra, from 1973 |
+| `AAA-1234` | Valid: an LLP. An LLPIN holds no state, year or listing |
 | `L1711OMH1973PLC019786` | Character 6 is the letter O, not a zero, with a button to change it |
 | `U72200XX2050PTC012345` | Two problems: an unknown state code, and a year in the future |
-| `L85101GJ1989PTC058691` | Unusual: it says listed, but a private company cannot be listed |
+| `L85101GJ1989PTC058691` | Valid, but unusual: it says listed, but a private company cannot be listed |
 
-"Correct" means correctly formed. It does not prove that the company exists, because the page does not look anything up.
+"Valid" means correctly formed. It does not prove that the company exists, because the page does not look anything up.
 
 ## How a pasted line becomes a result
 

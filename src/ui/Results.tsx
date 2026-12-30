@@ -48,12 +48,12 @@ export function Results({ rows, fixedLine, onFix, onUndo, onEdit }: Props) {
     lastChange.current = performance.now()
   }
   const undo = () => {
-    // The number is wrong again, so it is not among the correct ones.
+    // The number is wrong again, so it is not among the valid ones.
     if (filter === 'ok') setFilter('all')
     return onUndo()
   }
 
-  const filters: [Filter, string, number][] = [['all', 'All', all.length], ['fix', 'To fix', wrong.length], ['ok', 'Correct', all.length - wrong.length]]
+  const filters: [Filter, string, number][] = [['all', 'All', all.length], ['fix', 'Not valid', wrong.length], ['ok', 'Valid', all.length - wrong.length]]
   return (
     <>
       <div className="bar">
@@ -73,7 +73,7 @@ export function Results({ rows, fixedLine, onFix, onUndo, onEdit }: Props) {
           <DetailPanel row={current.row} place={selected + 1} total={shown.length} onStep={(by) => select(selected + by)} onFix={() => change(() => onFix(current.row))} />
         </div>
       ) : (
-        <Nothing text={filter === 'fix' ? 'Nothing to fix. Every number is correctly formed.' : 'No correct numbers yet.'} />
+        <Nothing text={filter === 'fix' ? 'Nothing to fix. Every number is valid.' : 'No valid numbers yet.'} />
       )}
     </>
   )

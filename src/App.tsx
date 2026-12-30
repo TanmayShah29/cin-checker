@@ -5,6 +5,7 @@ import type { Row } from './cin/types.ts'
 import { savedList, saveList } from './savedList.ts'
 import { PasteScreen } from './ui/PasteScreen.tsx'
 import { Results } from './ui/Results.tsx'
+import { SiteFooter } from './ui/SiteFooter.tsx'
 import { SiteHeader } from './ui/SiteHeader.tsx'
 
 /** The results have their own entry in the browser's history, so that Back returns to the list. */
@@ -75,6 +76,7 @@ export function App() {
           <PasteScreen text={text} onText={setText} onCheck={(list) => run(list).length > 0} />
         )}
       </main>
+      <SiteFooter />
     </>
   )
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { check } from '../cin/check.ts'
-import { cellView, fixLabel, messages, numberRuns, partViews } from './present.ts'
+import { cellView, factsLine, fixLabel, reason, RESULT_WORDS, messages, numberRuns, partViews } from './present.ts'
 
 const at = (v: string) => check(v, 2026)
 const wrongText = (v: string) => numberRuns(at(v)).filter((r) => r.wrong).map((r) => r.text)
@@ -47,6 +47,25 @@ describe('table cells', () => {
     expect(cellView(at('AAF-63O8'), 'type').text).toBe('Limited liability partnership')
     expect(cellView(at('AAF-63O8'), 'state').title).toBe('Not part of an LLPIN')
   })
+})
+
+describe('the second line of a row', () => {
+  it('says why a number is not valid', () => {
+    expect(reason(at('L1711OMH1973PLC019786'))).toBe('Digit expected in the industry code')
+    expect(reason(at('U72200XX2050PTC012345'))).toBe('Unknown state code, and 1 more problem')
+    expect(reason(at('L17110MH1973PLC019786'))).toBeNull()
+  })
+  it('calls an unusual number valid, and says what is unusual', () => {
+    const r = at('L85101GJ1989PTC058691')
+    expect(RESULT_WORDS[r.status]).toBe('Valid')
+    expect(reason(r)).toMatch(/^Unusual: it says listed/)
+  })
+  it.each([
+    ['L17110MH1973PLC019786', 'Listed · Maharashtra · 1973 · Public company'],
+    ['L85101GJ1989PTC058691', 'Unusual · Listed · Gujarat · 1989 · Private company'],
+    ['U99999MH9999PLC000067', 'Unusual · Unlisted · Maharashtra · Year not recorded · Public company'],
+    ['AAA-1234', 'Limited liability partnership'],
+  ])('%s: %s', (v, line) => expect(factsLine(at(v))).toBe(line))
 })
 
 describe('the fix button', () => {
