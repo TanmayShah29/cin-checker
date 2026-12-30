@@ -1,0 +1,7 @@
+node_modules
+dist
+.DS_Store
+# Government data: 440 MB of CSVs, kept on this machine only
+*.csv
+data/raw
+.claude/.cc-writes
