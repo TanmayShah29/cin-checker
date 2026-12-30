@@ -268,7 +268,7 @@ describe('tricky text around numbers', () => {
   it('keeps a damaged CIN after a damaged LLPIN', () => {
     expect(read('AAF-63O8 L17110 MH1973 PLC O86596')).toEqual(['invalid AAF-63O8', 'invalid L17110MH1973PLCO86596'])
   })
-  it.each(['amy1987@gmail.com', 'INV/ABC/2019/001', 'https://x.com/abc2015', 'www.x.com/AAB-2015'])('finds no LLPIN in %j', (text) => {
+  it.each(['amy1987@example.com', 'INV/ABC/2019/001', 'https://x.com/abc2015', 'www.x.com/AAB-2015'])('finds no LLPIN in %j', (text) => {
     expect(checkList(text, 2026)[0]!).toMatchObject({ status: 'invalid', kind: 'other' })
     expect(read(`${RIL} ${text}`)).toEqual([`valid ${RIL}`])
     expect(read(`${text}, ${RIL}`)).toEqual([`valid ${RIL}`])

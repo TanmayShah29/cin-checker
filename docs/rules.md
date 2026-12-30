@@ -135,7 +135,7 @@ These differences do not change the meaning, so they are fixed before checking. 
 | 9.11 | Empty input gives no results | Nothing, or only spaces | No results |
 | 9.12 | A spreadsheet's heading row is skipped, and the first result says so. It must be the first line, name a CIN or LLPIN column using label words only, hold no number in any script, and have more lines below it | `S.No,CIN,Company Name` on line 1 | No result for line 1 |
 | 9.13 | A tab separates two cells, so a damaged number does not run across it | `2015`, tab, `AAA-1234`, tab, `2019` | Valid: 1 result |
-| 9.14 | Email and web addresses are never read as an LLPIN. A CIN inside a web address is still read if it is correct, or damaged but unbroken, starting with L or U and 20 to 22 characters long | `amy1987@gmail.com` | Not valid: not a CIN or LLPIN |
+| 9.14 | Email and web addresses are never read as an LLPIN. A CIN inside a web address is still read if it is correct, or damaged but unbroken, starting with L or U and 20 to 22 characters long | `amy1987@example.com` | Not valid: not a CIN or LLPIN |
 | 9.15 | Three letters and a year joined to more text by the same slash, dot or underscore are a reference number, not an LLPIN | `INV/ABC/2019/001` | Not valid: not a CIN or LLPIN |
 | 9.16 | In a postal address beside a good number, an LLPIN shape that does not start with A is a plot number | `CTS-1814, Pune, L17110MH1973PLC019786` | Valid: 1 result |
 | 9.17 | A number just before a damaged CIN is not joined to it | `1001 L17110 MH1973 PLC 01978` | Not valid: only the registration number is too short |
