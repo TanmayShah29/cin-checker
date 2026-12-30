@@ -12,6 +12,15 @@ export interface Problem {
   end?: number
 }
 
+export type PartName = 'listing' | 'industry' | 'state' | 'year' | 'type' | 'registration' | 'letters' | 'number'
+
+/** Where one part sits in `[...value]`. `start` equals `end` when the part is missing. */
+export interface Part {
+  name: PartName
+  start: number
+  end: number
+}
+
 /** The six answers the brief asks for. `null` means the number is too broken to tell. */
 export interface Facts {
   entity: string | null
@@ -29,6 +38,8 @@ export interface Result {
   /** One sentence that sums up the answer. */
   summary: string
   facts: Facts
+  /** The parts of the number, or empty when they cannot be told apart. */
+  parts: Part[]
   problems: Problem[]
   /** Extra things worth knowing. A valid number with a note has the status `unusual`. */
   notes: string[]

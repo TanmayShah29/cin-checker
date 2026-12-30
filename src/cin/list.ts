@@ -1,4 +1,5 @@
 import { asciiLookalikes, check, CIN_SHAPE, isOtherNumber, looksLikeCin, looksLikeLlpin } from './check.ts'
+import { TYPES } from './codes.ts'
 import type { Row } from './types.ts'
 
 /** Anything longer than this cannot be a number with a typing slip. */
@@ -19,9 +20,18 @@ const CINS_JOINED = new RegExp(`${NOT_AFTER}(?:${STRICT_CIN}){2,}${NOT_BEFORE}`,
 /** A digit, or a letter often typed in its place. */
 const D = '[0-9OQILZSB]'
 const A = String.raw`[\p{L}0-9]`
+/** Like GAP, but a tab separates two spreadsheet cells, so a damaged number stops there. */
+const SPACER = String.raw`[ \-./_]{0,3}`
+/** A symbol typed by mistake after the first letter. */
+const SYMBOL = String.raw`[^\p{L}\p{N}\s,;|\uE000\uE001]`
 /** The parts of a CIN in order, with sizes that may be wrong. Its last six digits may hold spaces. */
 const DAMAGED_CIN_IN_TEXT = new RegExp(
-  `(?:${NOT_AFTER}|(?<=${NOT_AFTER}CIN))(?:${A}${GAP}(?![LU]\\d))?${D}{4,6}${GAP}${A}{1,3}?${GAP}${D}{2,5}${GAP}${A}{2,4}?${GAP}(?:(?:\\d\\s?){5}\\d|${D}{4,7})${NOT_BEFORE}`,
+  `(?:${NOT_AFTER}|(?<=${NOT_AFTER}CIN))(?:[LU]${SYMBOL}(?=\\d)|${A}${SPACER}(?![LU]\\d))?${D}{4,6}${SPACER}${A}{1,3}?${SPACER}${D}{2,5}${SPACER}${A}{2,4}?${SPACER}(?:(?:\\d ?){5}\\d|${D}{4,7})${NOT_BEFORE}`,
+  'giu',
+)
+/** A well-formed LLPIN with its dash. The end of a dashed CIN, such as PLC-0197, is not one. */
+const STRICT_LLPIN_IN_TEXT = new RegExp(
+  `(?:(?<![\\p{L}\\p{N}-])|(?<=${NOT_AFTER}LLPIN))(?!(?:${Object.keys(TYPES).join('|')})-)[A-Z]{3}-\\d{4}(?![\\p{L}\\p{N}]|-\\d)`,
   'giu',
 )
 /** AAA-1234, however its two halves are separated. */
@@ -30,11 +40,15 @@ const LLPIN_IN_TEXT = new RegExp(
   'giu',
 )
 
+/** An LLPIN typed with a space, inside what looked like a CIN without its first letter. */
+const SPACED_LLPIN_INSIDE = new RegExp(`^\\d.*${NOT_AFTER}A[A-Z]{2} \\d{4}${NOT_BEFORE}`, 'iu')
+
 const INVISIBLE = /[\u00AD\u200B-\u200F\u2060\uFEFF\uE000-\uE001]/g
 const LONG_DASH = /[\u2010-\u2015\u2212]/g
 const HINDI_DIGIT = /[\u0966-\u096F]/g
 const LIST_MARK = /^\s*(?:\d{1,5}\s?[.)]|[•*·-]\s)/
-const LABEL_WORDS = /(?<![\p{L}\p{N}])(?:CIN|LLPIN|NO|NUMBER)(?![\p{L}\p{N}])/giu
+export const LABELS = 'CIN|LLPIN|NO|NUMBER'
+const LABEL_WORDS = new RegExp(`${NOT_AFTER}(?:${LABELS})${NOT_BEFORE}`, 'giu')
 const DATE = /^(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)-(?:19|20)\d\d$/
 /** Common words that would read as an LLPIN when a year follows, as in "Act 1956" or "Apt 1204". */
 const WORDS_STARTING_WITH_A = /^(?:ACT|AGE|AIR|ALL|AND|ANY|APT|ARE|AVE)/i
@@ -63,7 +77,7 @@ export function checkList(text: string, thisYear = new Date().getFullYear()): Ro
 }
 
 /**
- * Finds the numbers on one line in four passes: well-formed CINs, damaged CINs, LLPINs,
+ * Finds the numbers on one line in five passes: well-formed CINs, well-formed LLPINs, damaged CINs, loose LLPINs,
  * then any single word that looks like a broken number.
  */
 function findPieces(original: string, thisYear: number): Piece[] {
@@ -74,23 +88,25 @@ function findPieces(original: string, thisYear: number): Piece[] {
   /** Puts a marker where a number was found, so that the order on the line is kept. */
   const take = (piece: Piece) => `,\uE000${found.push(piece) - 1}\uE001,`
 
-  const afterGoodCins = line
+  const afterGood = line
     .replace(CINS_JOINED, (run) => run.match(/.{21}/g)!.join(' '))
     .replace(CIN_IN_TEXT, (raw) => take({ raw, value: lettersAndDigits(raw), tidied: describe(raw) }))
+    .replace(STRICT_LLPIN_IN_TEXT, (raw) => take({ raw, value: raw.toUpperCase(), tidied: describe(raw, true) }))
   let goodCount = found.length
-  const afterCins = afterGoodCins.replace(DAMAGED_CIN_IN_TEXT, (raw) => (isCandidateCin(raw) ? take(toPiece(raw, thisYear)) : raw))
+  const afterCins = afterGood.replace(DAMAGED_CIN_IN_TEXT, (raw) => (isCandidateCin(raw) && !SPACED_LLPIN_INSIDE.test(raw) ? take(toPiece(raw, thisYear)) : raw))
   const rest = afterCins.replace(LLPIN_IN_TEXT, (raw, offset: number) => {
     const value = `${raw.slice(0, 3)}-${raw.slice(3).replace(/[^0-9]/g, '')}`.toUpperCase()
     const isLoose = !/^...-*\d{4}$/.test(raw)
     if (isLoose) {
-      const alone = !found.length && cellAround(afterCins, offset, raw.length)
-      if (!alone && (!/^A/i.test(raw) || WORDS_STARTING_WITH_A.test(raw) || DATE.test(value))) return raw
+      const isWord = WORDS_STARTING_WITH_A.test(raw)
+      const alone = !found.length && cellAround(afterCins, offset, raw.length) && !(isWord && hasOtherDigits(afterCins, offset, raw.length))
+      if (!alone && (!/^A/i.test(raw) || isWord || DATE.test(value))) return raw
     }
     goodCount++
     return take({ raw, value, tidied: [...describe(raw, true), ...(raw.includes('-') ? [] : ['Added the dash'])] })
   })
 
-  const pieces: Piece[] = []
+  let pieces: Piece[] = []
   let ignored = false
   for (const cell of rest.replace(LIST_MARK, '').split(/[,;|\t]/)) {
     const marker = /^\uE000(\d+)\uE001$/.exec(cell)
@@ -99,14 +115,14 @@ function findPieces(original: string, thisYear: number): Piece[] {
       continue
     }
     const broken = findBroken(cell.replace(LABEL_WORDS, ' '), goodCount > 0, thisYear)
-    pieces.push(...broken.pieces)
+    for (const piece of broken.pieces) pieces.push(piece)
     ignored ||= broken.ignored
   }
 
   // Beside another number, "Mar-2024" is a date.
   const notDates = pieces.filter((p) => !DATE.test(p.value))
   if (notDates.length && notDates.length < pieces.length) {
-    pieces.splice(0, pieces.length, ...notDates)
+    pieces = notDates
     ignored = true
   }
 
@@ -117,7 +133,7 @@ function findPieces(original: string, thisYear: number): Piece[] {
 }
 
 /** Undoes differences that cannot be seen or carry no meaning, and says which were found. */
-function plainText(original: string) {
+export function plainText(original: string) {
   const changes: string[] = []
   if (/[\u00AD\u200B-\u200F\u2060\uFEFF]/.test(original)) changes.push('Removed invisible characters')
   let line = original.replace(INVISIBLE, '')
@@ -139,6 +155,9 @@ function describe(raw: string, isLlpin = false): string[] {
   if (isLlpin && /[./_]/.test(raw)) said.push('Removed dots or slashes')
   return said
 }
+
+const hasOtherDigits = (line: string, offset: number, length: number) =>
+  line.length > LONGEST || /\d/.test(line.slice(0, offset) + line.slice(offset + length))
 
 /** True when nothing but a label shares the cell with the text at this place. */
 function cellAround(line: string, offset: number, length: number): boolean {

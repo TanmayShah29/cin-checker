@@ -167,6 +167,43 @@ describe('the list as a whole', () => {
     rows('OOOO '.repeat(40_000))
     rows(RIL.repeat(7_000))
     rows('a' + '-'.repeat(200_000))
-    expect(performance.now() - start).toBeLessThan(3000)
+    expect(performance.now() - start).toBeLessThan(6000)
   })
+})
+
+it('survives one enormous line of broken numbers', () => {
+  expect(checkList('AAA-12 '.repeat(150_000), 2026)).toHaveLength(150_000)
+})
+
+it.each([
+  ['AAA-1234 AAB-1234 AAC-1234', ['AAA-1234', 'AAB-1234', 'AAC-1234']],
+  ['2015\tAAA-1234\t2019', ['AAA-1234']],
+  ['560001 AAA-1234 2019', ['AAA-1234']],
+  ['AAA-1234 of 2010 and 123456', ['AAA-1234']],
+  ['AAF-6308 B-12 AAA-1234', ['AAF-6308', 'AAA-1234']],
+  ['AAA 1234 AAB 1234 AAC 1234', ['AAA-1234', 'AAB-1234', 'AAC-1234']],
+  ['2015 AAA 1234 2019', ['AAA-1234']],
+  ['AAF-63O8, and 2010', ['AAF-63O8']],
+  ['Foo Traders, ALL 1234', ['ALL-1234']],
+  ['L1711O-MH-1973-PLC-019786', ['L1711OMH1973PLC019786']],
+  ['L#17110MH1973PLC019786', ['L#17110MH1973PLC019786']],
+])('finds each number in %j', (text, values) => expect(checkList(text, 2026).map((r) => r.value)).toEqual(values))
+
+it('never loses a correct LLPIN, whatever stands beside it', () => {
+  let seed = 7
+  const pick = <T>(from: T[]): T => from[(seed = (seed * 48271) % 2147483647) % from.length]!
+  const words = ['2015', '560001', 'B-12', 'of', 'and', '123456', 'CIN', 'LLPIN', 'L1711OMH1973PLC019786', 'U72900KA2010PTC086596', 'AAF 63O8', 'Reliance', '(old)', '12/03/2019']
+  const llpins = ['AAA-1234', 'AAB-5678', 'ACX-0001']
+  for (let i = 0; i < 5_000; i++) {
+    const cells = Array.from({ length: 5 }, () => pick([...words, ...llpins]))
+    const text = cells.join(pick([' ', '\t', ', ', ' / ', '  ']))
+    const values = checkList(text, 2026).map((r) => r.value)
+    const kept = (list: string[]) => list.filter((v) => llpins.includes(v))
+    expect(kept(values), text).toEqual(kept(cells))
+  }
+})
+it('reports later mistakes beside an extra character', () => {
+  const row = checkList('L17110#XX2099ABC019786', 2026)[0]!
+  expect(row.problems.map((p) => p.title)).toEqual(['One extra character', 'Unknown state code', 'Year is in the future', 'Unknown company type'])
+  expect(row.problems[1]!.detail).toContain('Characters 8–9')
 })

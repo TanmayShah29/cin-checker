@@ -1,5 +1,5 @@
 import { STATES, TYPES, TYPE_MIXUPS } from './codes.ts'
-import type { Facts, Problem, Result } from './types.ts'
+import type { Facts, Part, PartName, Problem, Result } from './types.ts'
 
 const CIN_LENGTH = 21
 /** India's first law for registering companies was passed in 1850. */
@@ -15,6 +15,9 @@ const PARTS = [
   { name: 'company type', start: 12, end: 15, digits: false },
   { name: 'registration number', start: 15, end: 21, digits: true },
 ] as const
+
+const PART_NAMES: PartName[] = ['listing', 'industry', 'state', 'year', 'type', 'registration']
+const CIN_PARTS: Part[] = PARTS.map(({ start, end }, i) => ({ name: PART_NAMES[i]!, start, end }))
 
 const LETTER_TO_DIGIT: Record<string, string> = { O: '0', Q: '0', I: '1', L: '1', Z: '2', S: '5', B: '8' }
 const DIGIT_TO_LETTER: Record<string, string> = { 0: 'O', 1: 'I', 2: 'Z', 5: 'S', 8: 'B' }
@@ -54,7 +57,7 @@ export function check(value: string, thisYear: number): Result {
 function invalid(value: string, kind: Result['kind'], problems: Problem[], facts = NO_FACTS, suggestion?: string): Result {
   const first = problems[0]!
   const summary = problems.length === 1 ? first.title : `${first.title}, and ${count(problems.length - 1, 'more problem')}`
-  return { value, kind, status: 'invalid', summary, facts, problems, notes: [], ...(suggestion && { suggestion }) }
+  return { value, kind, status: 'invalid', summary, facts, parts: [], problems, notes: [], ...(suggestion && { suggestion }) }
 }
 
 // ---------- CIN ----------
@@ -107,7 +110,7 @@ function checkCin(cin: string, thisYear: number): Result {
   if (problems.length) {
     const suggestion = fixed.join('')
     const usable = suggestion !== cin && CIN_SHAPE.test(suggestion) && check(suggestion, thisYear).status !== 'invalid'
-    const result = invalid(cin, 'CIN', problems, facts, usable ? suggestion : undefined)
+    const result = { ...invalid(cin, 'CIN', problems, facts, usable ? suggestion : undefined), parts: CIN_PARTS }
     if (!usable && problems.every((p) => p.start === 5)) result.notes.push(REGISTER_SLIP)
     return result
   }
@@ -126,7 +129,7 @@ function checkCin(cin: string, thisYear: number): Result {
   if (type.rare) notes.push(type.rare)
 
   const summary = `${letter === 'L' ? 'Listed' : 'Unlisted'} company, ${state.state}, ${yearText === YEAR_UNKNOWN ? 'year not recorded' : yearText}`
-  return { value: cin, kind: 'CIN', status: notes.length ? 'unusual' : 'valid', summary, facts, problems: [], notes }
+  return { value: cin, kind: 'CIN', status: notes.length ? 'unusual' : 'valid', summary, facts, parts: CIN_PARTS, problems: [], notes }
 }
 
 interface CodeReading {
@@ -240,6 +243,7 @@ function wrongSize(value: string, thisYear: number): Result {
   const problems: Problem[] = []
   const sizes: Problem[] = []
   const facts: Facts = { ...NO_FACTS, entity: 'Company' }
+  const spans: Part[] = []
   let at = 0
   PARTS.forEach((part, i) => {
     const typed = parts[i]!.join('')
@@ -247,6 +251,7 @@ function wrongSize(value: string, thisYear: number): Result {
     const start = at
     const end = (at += size)
     const needs = sizeOf(part)
+    spans.push({ name: PART_NAMES[i]!, start, end })
     const slips = parts[i]!.flatMap((c, j) => (fits(c, part.digits) ? [] : [wrongCharacter(c, start + j, part.name, part.digits)]))
     problems.push(...slips)
     if (size === needs) {
@@ -265,7 +270,7 @@ function wrongSize(value: string, thisYear: number): Result {
           start,
           end,
         }
-      : { title: 'First letter is missing', detail: 'The number should start with L (listed) or U (unlisted).', start: 0, end: 1 }
+      : { title: 'First letter is missing', detail: 'The number should start with L (listed) or U (unlisted).' }
     sizes.push(problem)
     problems.push(problem)
   })
@@ -280,7 +285,7 @@ function wrongSize(value: string, thisYear: number): Result {
     }
   }
   sizes[0]!.detail = `${total} ${sizes[0]!.detail}`
-  return invalid(value, 'CIN', problems, facts, suggestion)
+  return { ...invalid(value, 'CIN', problems, facts, suggestion), parts: spans }
 }
 
 const sizeOf = (part: (typeof PARTS)[number]) => part.end - part.start
@@ -311,11 +316,24 @@ function extraCharacter(value: string, total: string, thisYear: number): Result 
   if (extra < 0) return undefined
   const without = chars.toSpliced(extra, 1).join('')
   const detail = `${total} Character ${extra + 1}, “${chars[extra]}”, does not belong there.`
-  const usable = check(without, thisYear).status !== 'invalid'
-  return invalid(value, 'CIN', [{ title: 'One extra character', detail, start: extra, end: extra + 1 }], NO_FACTS, usable ? without : undefined)
+  const rest = check(without, thisYear)
+  const starts = CIN_PARTS.map((p) => (p.start > 0 && p.start >= extra ? p.start + 1 : p.start))
+  const parts = CIN_PARTS.map((p, i) => ({ name: p.name, start: starts[i]!, end: starts[i + 1] ?? chars.length }))
+  // The other parts are read again where they stand, so that their positions are right.
+  const others = CODE_CHECKS.flatMap(({ part, read }) => {
+    const { start, end } = parts[part]!
+    return extra >= start && extra < end ? [] : (read(chars.slice(start, end).join(''), start, thisYear).problem ?? [])
+  })
+  const problems = [{ title: 'One extra character', detail, start: extra, end: extra + 1 }, ...others].sort((a, b) => a.start! - b.start!)
+  return { ...invalid(value, 'CIN', problems, rest.facts, rest.status === 'invalid' ? rest.suggestion : without), parts }
 }
 
 // ---------- LLPIN ----------
+
+const llpinParts = (value: string): Part[] => {
+  const dash = [...value].indexOf('-')
+  return [{ name: 'letters', start: 0, end: dash }, { name: 'number', start: dash + 1, end: [...value].length }]
+}
 
 const MONTH_AND_YEAR = /^(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)-(?:19|20)[0-9]{2}$/
 
@@ -339,6 +357,7 @@ function validLlpin(value: string): Result {
       year: 'Not part of an LLPIN',
       type: 'Limited liability partnership',
     },
+    parts: llpinParts(value),
     problems: [],
     notes,
   }
@@ -375,7 +394,8 @@ function brokenLlpin(value: string): Result {
   const latin = (c: string) => LOOKALIKES[c] ?? c
   const fixed =
     [...letters].map((c) => DIGIT_TO_LETTER[c] ?? latin(c)).join('') + '-' + [...digits].map((c) => LETTER_TO_DIGIT[latin(c)] ?? c).join('')
-  return invalid(value, 'LLPIN', problems, { ...NO_FACTS, entity: 'LLP' }, LLPIN_SHAPE.test(fixed) ? fixed : undefined)
+  const facts = { ...NO_FACTS, entity: 'LLP', type: 'Limited liability partnership' }
+  return { ...invalid(value, 'LLPIN', problems, facts, LLPIN_SHAPE.test(fixed) ? fixed : undefined), parts: llpinParts(value) }
 }
 
 // ---------- Everything else ----------
@@ -397,5 +417,7 @@ function otherNumber(v: string): Problem | undefined {
 function unrecognised(v: string): Problem {
   const shapes = 'A CIN has 21 characters, like L17110MH1973PLC019786. An LLPIN looks like AAA-1234.'
   if (!/[0-9]/.test(v)) return { title: 'No number found', detail: `This looks like a name or other text. ${shapes}` }
-  return { title: 'Not a CIN or LLPIN', detail: `This has ${count(v.length, 'character')}. ${shapes}` }
+  const size = [...v].length
+  const order = size === CIN_LENGTH ? ', the length of a CIN, but its letters and digits are not in the right places' : ''
+  return { title: 'Not a CIN or LLPIN', detail: `This has ${count(size, 'character')}${order}. ${shapes}` }
 }
