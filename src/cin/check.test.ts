@@ -155,3 +155,33 @@ describe('other numbers are named, not just rejected', () => {
     expect(bad(v).problems[0]!.detail).toContain('A CIN has 21 characters')
   })
 })
+
+describe('one extra letter or digit inside a part', () => {
+  it.each([
+    ['LL17110MH1973PLC019786', 'L17110MH1973PLC019786'],
+    ['L17110MMH1973PLC019786', 'L17110MH1973PLC019786'],
+    ['U72200KA2010PPTC012345', 'U72200KA2010PTC012345'],
+    ['U999999MH2010PTC012345', 'U99999MH2010PTC012345'],
+  ])('%s has one likely fix', (typed, fixed) => expect(bad(typed).suggestion).toBe(fixed))
+  it.each(['UL17110MH1973PLC019786', 'L171100MH1973PLC019786', 'L17110MH19973PLC019786', 'L17110MH1973PLC0197866', 'LLL17110MH1973PLC019786'])(
+    '%s could be several numbers, so nothing is suggested',
+    (typed) => expect(bad(typed).suggestion).toBeUndefined(),
+  )
+})
+
+describe('many lookalike characters at once', () => {
+  it.each([
+    ['LI7II0MHI973PLC0I9786', 'L17110MH1973PLC019786', 5],
+    ['U7Z2OOKAZO1OPTCO1Z34S', 'U72200KA2010PTC012345', 9],
+    ['LII110MHI973PLC019786', 'L11110MH1973PLC019786', 3],
+  ])('%s is explained character by character', (typed, fixed, slips) => {
+    const r = bad(typed)
+    expect(r).toMatchObject({ kind: 'CIN', suggestion: fixed })
+    expect(r.problems).toHaveLength(slips)
+  })
+  it.each(['LI7II0XXI973PLC0I9786', 'SOLILOQUIZOBLISSZOOLS', 'L17110MHPLC1973019786'])('%s is not taken for one', (typed) =>
+    expect(bad(typed).suggestion).toBeUndefined(),
+  )
+  it('still sees parts of the wrong size', () =>
+    expect(bad('L1711MH1973PLC0197866').problems.map((p) => p.title)).toEqual(['Industry code is too short', 'Registration number is too long']))
+})

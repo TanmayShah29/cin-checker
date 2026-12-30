@@ -19,7 +19,10 @@ const CIN_IN_TEXT = new RegExp(
   `(?:${NOT_AFTER}|(?<=${NOT_AFTER}CIN))[LU]${GAP}${spread('\\d', 5)}${GAP}${spread('[A-Z]', 2)}${GAP}${spread('\\d', 4)}${GAP}${spread('[A-Z]', 3)}${GAP}${SERIAL}${NOT_BEFORE}`,
   'giu',
 )
-const CINS_JOINED = new RegExp(`${NOT_AFTER}(?:${STRICT_CIN}){2,}${NOT_BEFORE}`, 'giu')
+/** An LLPIN that starts as every real one does. */
+const REAL_LLPIN = String.raw`A[A-D][A-Z]-?\d{4}(?!-?\d)`
+const CIN_OR_LLPIN = new RegExp(`${STRICT_CIN}|${REAL_LLPIN}`, 'giu')
+const NUMBERS_JOINED = new RegExp(`${NOT_AFTER}(?:${STRICT_CIN}|${REAL_LLPIN}){2,}${NOT_BEFORE}`, 'giu')
 
 /** A digit, or a letter often typed in its place. */
 const D = '[0-9OQILZSB]'
@@ -56,7 +59,13 @@ const SPACED_LLPIN_INSIDE = new RegExp(`^\\d.*${NOT_AFTER}A[A-Z]{2} \\d{4}${NOT_
 
 const INVISIBLE = /[\u00AD\u200B-\u200F\u2060\uFEFF\uE000-\uE001]/g
 const LONG_DASH = /[\u2010-\u2015\u2212]/g
-const HINDI_DIGIT = /[\u0966-\u096F]/g
+/** Arabic and Persian digits, then those of nine Indian scripts from Hindi to Malayalam. */
+const OTHER_DIGIT = /[\u0660-\u0669\u06F0-\u06F9\u0966-\u096F\u09E6-\u09EF\u0A66-\u0A6F\u0AE6-\u0AEF\u0B66-\u0B6F\u0BE6-\u0BEF\u0C66-\u0C6F\u0CE6-\u0CEF\u0D66-\u0D6F]/g
+/** Unicode starts each Indian script 128 places after the last, with its digits at the same point in each. */
+const digitValue = (d: string) => {
+  const code = d.charCodeAt(0)
+  return String(code < 0x0900 ? code % 16 : (code - 0x0966) % 128)
+}
 const LIST_MARK = /^\s*(?:\d{1,5}\s?[.)]|[•*·-]\s)/
 export const LABELS = 'CIN|LLPIN|NO|NUMBER'
 const LABEL_WORDS = new RegExp(`${NOT_AFTER}(?:${LABELS})${NOT_BEFORE}`, 'giu')
@@ -133,7 +142,7 @@ function findPieces(original: string, thisYear: number): Piece[] {
 
   let ignored = false
   const afterStrictCins = line
-    .replace(CINS_JOINED, (run) => run.match(/.{21}/g)!.join(' '))
+    .replace(NUMBERS_JOINED, (run) => run.match(CIN_OR_LLPIN)!.join(' '))
     .replace(CIN_IN_TEXT, (raw) => take({ raw, value: lettersAndDigits(raw), tidied: describe(raw) }))
   const withoutAddresses = hideAddresses(afterStrictCins, () => ', ')
   ignored ||= withoutAddresses !== afterStrictCins
@@ -241,9 +250,9 @@ export function plainText(original: string) {
   const changes: string[] = []
   if (/[\u00AD\u200B-\u200F\u2060\uFEFF]/.test(original)) changes.push('Removed invisible characters')
   let line = original.replace(INVISIBLE, '')
-  const hasOtherScript = [...line].some((c) => c > '\u007F' && (/[\u0966-\u096F]/.test(c) || /^[A-Za-z0-9]+$/.test(c.normalize('NFKC'))))
+  const hasOtherScript = [...line].some((c) => c > '\u007F' && (c.search(OTHER_DIGIT) >= 0 || /^[A-Za-z0-9]+$/.test(c.normalize('NFKC'))))
   if (hasOtherScript) changes.push('Changed special letters or digits to ordinary ones')
-  line = line.normalize('NFKC').replace(HINDI_DIGIT, (d) => String(d.charCodeAt(0) - 0x0966))
+  line = line.normalize('NFKC').replace(OTHER_DIGIT, digitValue)
   if (/[\u2010-\u2015\u2212]/.test(line)) changes.push('Changed long dashes to ordinary ones')
   return { line: line.replace(LONG_DASH, '-'), changes }
 }

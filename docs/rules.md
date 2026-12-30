@@ -89,6 +89,8 @@ A fix is only offered, on a button such as “Change letter O to digit 0”. It 
 | 6.7 | A zero lost from the front of the registration number | `L17110MH1973PLC19786` | Not valid. Suggests `L17110MH1973PLC019786` |
 | 6.8 | One extra character | `L17110MH1973PLC#019786` | Not valid. Suggests `L17110MH1973PLC019786` |
 | 6.9 | No suggestion when the right character cannot be known | `U72200XX2010PTC012345` | Not valid. No suggestion |
+| 6.10 | A part that is one character too long, when only one correct number can come of removing one | `LL17110MH1973PLC019786` | Not valid. Suggests `L17110MH1973PLC019786` |
+| 6.11 | Any number of lookalike characters, if swapping them gives a known state and type | `LI7II0MHI973PLC0I9786` | Not valid: 5 characters named. Suggests `L17110MH1973PLC019786` |
 
 ## 7. Other numbers and text
 
@@ -112,7 +114,7 @@ These differences do not change the meaning, so they are fixed before checking. 
 | 8.3 | Dashes, dots, slashes and underscores inside are removed | `L17110-MH-1973-PLC-019786` | Valid |
 | 8.4 | A missing dash is added to an LLPIN | `AAA1234` | Valid |
 | 8.5 | Long dashes become ordinary ones | `AAA–1234` | Valid |
-| 8.6 | Hindi digits and special letters become ordinary ones | `L१७११०MH1973PLC019786` | Valid |
+| 8.6 | Hindi, Arabic, Persian and other Indian digits, and special letters, become ordinary ones | `L१७११०MH1973PLC019786` | Valid |
 | 8.7 | Invisible characters are removed | A CIN copied from a web page or PDF | Valid |
 | 8.8 | Labels are left out | `CIN: L17110MH1973PLC019786` | Valid |
 | 8.9 | List numbers are left out | `1. L17110MH1973PLC019786` | Valid |
@@ -124,7 +126,7 @@ These differences do not change the meaning, so they are fixed before checking. 
 |---|---|---|---|
 | 9.1 | Names, addresses and web addresses around a number are ignored, and the result says so | `Reliance Industries, L17110MH1973PLC019786, Mumbai 400021` | Valid: 1 result |
 | 9.2 | Several numbers on one line each get a result | `L17110MH1973PLC019786 U72900KA2010PTC086596` | Valid: 2 results |
-| 9.3 | CINs with nothing between them are separated | `L17110MH1973PLC019786U72900KA2010PTC086596` | Valid: 2 results |
+| 9.3 | Correct CINs and LLPINs with nothing between them are separated. The LLPIN must start with AA to AD | `L17110MH1973PLC019786AAA-1234` | Valid: 2 results |
 | 9.4 | A damaged number beside a good one is still reported | `L17110MH1973PLC019786, AAA-12` | 1 valid and 1 not valid |
 | 9.5 | Beside a good number, a damaged LLPIN counts only if it starts with A. Otherwise it is treated as an address | `L17110MH1973PLC019786, B-1204` | Valid: 1 result |
 | 9.6 | Beside a good number, dates are ignored | `L17110MH1973PLC019786, May 2015` | Valid: 1 result |

@@ -319,3 +319,30 @@ describe('tricky text around numbers', () => {
     expect(checkList('L17110MH1973P1X019786', 2026)[0]!.suggestion).toBeUndefined()
   })
 })
+
+describe('digits of other scripts', () => {
+  it.each([
+    ['Arabic', 'L17110MH1973PLC٠١٩٧٨٦'],
+    ['Persian', 'L17110MH1973PLC۰۱۹۷۸۶'],
+    ['Gujarati', 'L17110MH1973PLC૦૧૯૭૮૬'],
+    ['Tamil', 'L17110MH1973PLC௦௧௯௭௮௬'],
+    ['Hindi', 'L17110MH1973PLC०१९७८६'],
+  ])('reads %s digits and says so', (_, typed) => {
+    expect(rows(typed)).toMatchObject([{ value: RIL, status: 'valid', tidied: ['Changed special letters or digits to ordinary ones'] }])
+  })
+  it('leaves letters of those scripts alone', () => expect(rows('شركة ગુજરાત')).toMatchObject([{ kind: 'other', value: 'شركة ગુજરાત', tidied: [] }]))
+})
+
+describe('a CIN and an LLPIN with nothing between them', () => {
+  it.each([
+    [RIL + 'AAA-1234', [RIL, 'AAA-1234']],
+    ['AAA-1234' + RIL, ['AAA-1234', RIL]],
+    [RIL + 'AAB1234' + OLA, [RIL, 'AAB-1234', OLA]],
+  ])('%s', (typed, expected) => {
+    expect(values(typed)).toEqual(expected)
+    expect(rows(typed).every((r) => r.status === 'valid')).toBe(true)
+  })
+  it.each([RIL + 'AAA-12345', RIL + 'AAA-1234-5', RIL + 'XYZ-1234'])('does not cut %s', (typed) =>
+    expect(rows(typed).every((r) => r.status === 'invalid')).toBe(true),
+  )
+})

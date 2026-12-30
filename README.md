@@ -48,6 +48,6 @@ npm run build    # writes the site to dist/
 
 ## Known limits
 
-- Two numbers with no gap between them are not always separated.
+- Two numbers with no gap between them are separated only if both are correct.
 - Text stuck to a CIN, such as `NumberL17110MH1973PLC019786`, is reported as part of the number.
 - A web address without `https://` or `www.` can be read as an LLPIN.

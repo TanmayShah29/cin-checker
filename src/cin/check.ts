@@ -56,7 +56,7 @@ export function check(value: string, thisYear: number): Result {
   if (other) return invalid(value, 'other', [other])
   if (looksLikeLlpin(value)) return brokenLlpin(value)
   if (looksLikeCin(value)) {
-    return [...value].length === CIN_LENGTH && !partsAreMisSized(value) ? checkCin(value, thisYear) : wrongSize(value, thisYear)
+    return [...value].length === CIN_LENGTH && (hasOnlyLookalikes(value) || !partsAreMisSized(value)) ? checkCin(value, thisYear) : wrongSize(value, thisYear)
   }
   return invalid(value, 'other', [unrecognised(value)])
 }
@@ -77,10 +77,19 @@ const LONG_SERIAL = /^[LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{7,25}$/
 /** Close enough to a CIN that its mistakes are worth explaining: a year between letters, or the usual start. */
 export function looksLikeCin(typed: string): boolean {
   const v = asciiLookalikes(typed)
-  return (
+  return hasOnlyLookalikes(v) || (
     v.length >= 12 && (v.length <= 30 || LONG_SERIAL.test(v)) && howMany(v, /[0-9]/g) >= 7 && howMany(v, /[A-Z]/g) >= 3 &&
     /[A-Z]{2}[0-9]{4}[A-Z]{3}|^[A-Z]?[0-9]{4,6}[^0-9]/.test(v)
   )
+}
+
+const LOOKALIKE_SHAPE = /^[LU1][0-9OQILZSB]{5}[A-Z0-9]{2}[0-9OQILZSB]{4}[A-Z0-9]{3}[0-9OQILZSB]{6}$/
+
+/** True when swapping letters and digits that look alike, however many, gives a CIN with a known state and type. */
+function hasOnlyLookalikes(typed: string): boolean {
+  const v = asciiLookalikes(typed)
+  // A year in the future is still a CIN, and is reported as its own problem.
+  return LOOKALIKE_SHAPE.test(v) && !CIN_SHAPE.test(v) && checkCin(v, Number(YEAR_UNKNOWN)).suggestion !== undefined
 }
 
 export const asciiLookalikes = (v: string) => [...v].map((c) => LOOKALIKES[c] ?? c).join('')
@@ -303,8 +312,20 @@ function wrongSize(value: string, thisYear: number): Result {
       sizes[0]!.detail += ' A zero at the front may have been lost, which can happen in spreadsheets.'
     }
   }
+  const long = parts.findIndex((p, i) => p.length === sizeOf(PARTS[i]!) + 1)
+  if (problems.length === 1 && long >= 0) suggestion = withoutOneExtra(chars, spans[long]!, thisYear)
   sizes[0]!.detail = `${total} ${sizes[0]!.detail}`
   return { ...invalid(value, 'CIN', problems, facts, suggestion), parts: spans }
+}
+
+/** Removes one character from a part that is one too long, if only one correct number can come of it. */
+function withoutOneExtra(chars: string[], part: Part, thisYear: number): string | undefined {
+  const possible = new Set<string>()
+  for (let i = part.start; i < part.end; i++) {
+    const shorter = chars.toSpliced(i, 1).join('')
+    if (check(shorter, thisYear).status !== 'invalid') possible.add(shorter)
+  }
+  return possible.size === 1 ? [...possible][0] : undefined
 }
 
 /** Points at two or more symbols if a CIN, right or wrong, is left without them. */
